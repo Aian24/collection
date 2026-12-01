@@ -433,7 +433,7 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             gap: 14px;
         }
         .lh-brand img {
-            height: 56px;
+            height: 68px;
             width: auto;
             object-fit: contain;
         }
@@ -829,7 +829,7 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                 padding-bottom: 5px !important;
                 margin-bottom: 6px !important;
             }
-            .lh-brand img { height: 34px !important; }
+            .lh-brand img { height: 56px !important; }
             .lh-company { font-size: 13.5px !important; }
             .lh-sub { font-size: 9.5px !important; }
             .lh-doc-title { font-size: 14.5px !important; }
