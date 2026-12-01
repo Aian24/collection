@@ -804,13 +804,13 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
         }
 
-        /* ── PRINT A4 PORTRAIT RULES ── */
+        /* ── PRINT A4 PORTRAIT RULES (COMPACT SINGLE-PAGE FIT) ── */
         @media print {
             body {
                 background: #fff !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                font-size: 10px !important;
+                font-size: 9px !important;
             }
             .no-print { display: none !important; }
             .soa-page-container {
@@ -823,46 +823,62 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                 border: none !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
-                padding: 2mm !important;
+                padding: 1.5mm 2mm !important;
             }
-            .soa-letterhead { padding-bottom: 8px; margin-bottom: 10px; }
-            .lh-brand img { height: 42px; }
-            .lh-company { font-size: 15px; }
-            .lh-doc-title { font-size: 16px; }
+            .soa-letterhead {
+                padding-bottom: 5px !important;
+                margin-bottom: 6px !important;
+            }
+            .lh-brand img { height: 34px !important; }
+            .lh-company { font-size: 13.5px !important; }
+            .lh-sub { font-size: 9.5px !important; }
+            .lh-doc-title { font-size: 14.5px !important; }
+            .lh-generated { font-size: 9px !important; margin-top: 2px !important; }
             .soa-header-boxes {
                 display: grid !important;
                 grid-template-columns: 1.15fr 1fr !important;
-                gap: 10px !important;
-                margin-bottom: 10px !important;
+                gap: 8px !important;
+                margin-bottom: 7px !important;
             }
             .soa-info-box-head {
                 background: #f1f5f9 !important;
-                padding: 4px 8px !important;
-                font-size: 9px !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            .soa-info-table td {
-                padding: 3px 8px !important;
-                font-size: 9.5px !important;
-            }
-            .ledger-table-wrap { margin-bottom: 12px !important; }
-            table.soa-table th {
-                background: #f1f5f9 !important;
-                color: #0f172a !important;
-                padding: 4px 6px !important;
+                padding: 2.5px 7px !important;
                 font-size: 8.5px !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
-            table.soa-table td {
-                padding: 3.5px 6px !important;
+            .soa-info-table td {
+                padding: 2px 7px !important;
                 font-size: 9px !important;
+                line-height: 1.2 !important;
+            }
+            .soa-section-title {
+                font-size: 9px !important;
+                padding-bottom: 2px !important;
+                margin-bottom: 4px !important;
+            }
+            .ledger-table-wrap { margin-bottom: 7px !important; }
+            table.soa-table th {
+                background: #f1f5f9 !important;
+                color: #0f172a !important;
+                padding: 3px 5px !important;
+                font-size: 8px !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            table.soa-table td {
+                padding: 1.8px 5px !important;
+                font-size: 8.5px !important;
+                line-height: 1.18 !important;
+            }
+            .status-tag {
+                font-size: 7.5px !important;
+                padding: 0 4px !important;
             }
             table.soa-table tfoot td {
                 background: #f1f5f9 !important;
-                padding: 5px 6px !important;
-                font-size: 9.5px !important;
+                padding: 3.5px 5px !important;
+                font-size: 8.5px !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
@@ -871,37 +887,55 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+            .soa-bottom-section {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
             .soa-bottom-grid {
                 display: grid !important;
                 grid-template-columns: 1.1fr 1fr !important;
-                gap: 14px !important;
-                page-break-inside: avoid;
+                gap: 12px !important;
             }
+            .soa-notes-box {
+                padding: 6px 8px !important;
+                font-size: 8.5px !important;
+                line-height: 1.3 !important;
+            }
+            .soa-notes-box strong { font-size: 8.5px !important; margin-bottom: 2px !important; }
             .balance-card-head {
                 background: #f1f5f9 !important;
                 color: #0f172a !important;
-                padding: 5px 10px !important;
-                font-size: 9.5px !important;
+                padding: 4px 8px !important;
+                font-size: 8.5px !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+            .balance-card-body { padding: 5px 8px 6px !important; }
+            .bal-row-group { padding-bottom: 2.5px !important; margin-bottom: 2.5px !important; }
+            .balance-input {
+                border-bottom-color: #94a3b8 !important;
+                font-size: 9px !important;
+                padding: 1px !important;
+            }
+            .balance-input.remarks-input { font-size: 8px !important; }
             .total-due-box {
+                margin-top: 4px !important;
+                padding: 4px 5px !important;
                 background: #f8fafc !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
-            .balance-input {
-                border-bottom-color: #94a3b8 !important;
-                font-size: 9.5px !important;
-            }
-            .total-due-box .value-input { font-size: 13px !important; }
+            .total-due-box .label-input { font-size: 9.5px !important; }
+            .total-due-box .value-input { font-size: 11.5px !important; }
             .signature-grid {
-                margin-top: 28px !important;
-                gap: 20px !important;
+                margin-top: 18px !important;
+                gap: 16px !important;
             }
+            .sig-name-input { font-size: 9.5px !important; padding: 2px 4px !important; }
+            .sig-role { font-size: 8px !important; margin-top: 2px !important; }
             @page {
                 size: A4 portrait;
-                margin: 6mm;
+                margin: 4mm 5mm;
             }
         }
     </style>
@@ -1086,8 +1120,9 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                 </div>
 
                 <!-- Section II: Notice + Signatories on Left, Outstanding Balances Due on Right -->
-                <div class="soa-section-title">II. Balances Due &amp; Acknowledgement</div>
-                <div class="soa-bottom-grid">
+                <div class="soa-bottom-section">
+                    <div class="soa-section-title">II. Balances Due &amp; Acknowledgement</div>
+                    <div class="soa-bottom-grid">
                     <div>
                         <div class="soa-notes-box">
                             <strong>Reminders &amp; Payment Terms</strong>
@@ -1165,6 +1200,7 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                                 <i class="fas fa-plus mr-1"></i> Add Custom Fee / Adjustment
                             </div>
                         </div>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -1248,30 +1284,66 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             calculateTotal();
         }
 
-        function printStatement() {
+        function prepareSinglePagePrint() {
             const issuer = document.getElementById('issuerName');
             const receiver = document.getElementById('receiverName');
-            const iPh = issuer ? issuer.placeholder : '';
-            const rPh = receiver ? receiver.placeholder : '';
+            if (issuer) {
+                issuer.dataset.ph = issuer.placeholder;
+                if (!issuer.value.trim()) issuer.placeholder = '';
+            }
+            if (receiver) {
+                receiver.dataset.ph = receiver.placeholder;
+                if (!receiver.value.trim()) receiver.placeholder = '';
+            }
 
-            if (issuer && !issuer.value.trim()) issuer.placeholder = '';
-            if (receiver && !receiver.value.trim()) receiver.placeholder = '';
-
-            const remarkWraps = document.querySelectorAll('.rent-balances-remarks');
-            remarkWraps.forEach(wrap => {
+            document.querySelectorAll('.rent-balances-remarks').forEach(wrap => {
                 const inp = wrap.querySelector('.remarks-input');
                 if (inp && !inp.value.trim()) {
                     wrap.classList.add('no-print');
                 }
             });
 
-            window.print();
+            const sheet = document.querySelector('.soa-sheet');
+            if (sheet) {
+                sheet.style.zoom = '';
+                const hideUnpaid = document.body.classList.contains('hide-unpaid-rows');
+                let visibleRows = 0;
+                let wrappedLines = 0;
+                sheet.querySelectorAll('table.soa-table tbody tr').forEach(tr => {
+                    if (hideUnpaid && tr.classList.contains('row-unpaid')) return;
+                    visibleRows++;
+                    const chargesCell = tr.children[6];
+                    if (chargesCell && chargesCell.textContent.trim().length > 26) {
+                        wrappedLines += Math.ceil(chargesCell.textContent.trim().length / 26) - 1;
+                    }
+                });
+                const customRows = document.querySelectorAll('#customFieldsContainer .custom-field').length;
+                const estPrintHeight = 385 + (visibleRows * 15.5) + (wrappedLines * 10) + (customRows * 22);
+                const maxPrintHeightPx = 1035; // usable A4 portrait height at 96dpi (~289mm minus safety margin)
+                if (estPrintHeight > maxPrintHeightPx) {
+                    const scale = Math.max(0.52, maxPrintHeightPx / estPrintHeight);
+                    sheet.style.zoom = scale.toFixed(4);
+                }
+            }
+        }
 
-            setTimeout(() => {
-                if (issuer) issuer.placeholder = iPh;
-                if (receiver) receiver.placeholder = rPh;
-                remarkWraps.forEach(wrap => wrap.classList.remove('no-print'));
-            }, 500);
+        function cleanupAfterPrint() {
+            const issuer = document.getElementById('issuerName');
+            const receiver = document.getElementById('receiverName');
+            if (issuer && issuer.dataset.ph !== undefined) issuer.placeholder = issuer.dataset.ph;
+            if (receiver && receiver.dataset.ph !== undefined) receiver.placeholder = receiver.dataset.ph;
+            document.querySelectorAll('.rent-balances-remarks').forEach(wrap => wrap.classList.remove('no-print'));
+            const sheet = document.querySelector('.soa-sheet');
+            if (sheet) sheet.style.zoom = '';
+        }
+
+        window.addEventListener('beforeprint', prepareSinglePagePrint);
+        window.addEventListener('afterprint', cleanupAfterPrint);
+
+        function printStatement() {
+            prepareSinglePagePrint();
+            window.print();
+            setTimeout(cleanupAfterPrint, 500);
         }
 
         document.addEventListener('DOMContentLoaded', function () {
