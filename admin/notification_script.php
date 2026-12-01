@@ -214,6 +214,8 @@ $(document).ready(function() {
             item.branch,
             item.collector,
             item.transaction_number,
+            item.charges_text,
+            Array.isArray(item.payment_tags) ? item.payment_tags.join(' ') : '',
             item.message,
             item.note
         ].join(' ').toLowerCase();
@@ -269,6 +271,7 @@ $(document).ready(function() {
                             <span>${esc(item.branch || 'Branch')}</span>
                             <span>•</span>
                             <span>${esc(item.time)}</span>
+                            ${!isVoid && Array.isArray(item.payment_tags) && item.payment_tags.length ? '<span class="notif-chip" style="background:#eef2ff;color:#4338ca;">' + esc(item.payment_tags.join('+')) + '</span>' : ''}
                             ${isVoid && item.note ? '<span class="text-danger font-weight-600">• ' + esc(item.note) + '</span>' : ''}
                         </div>
                     </div>
@@ -320,8 +323,10 @@ $(document).ready(function() {
             const focused = selectedFocusId && selectedFocusId === item.id;
             const breakdownParts = [];
             if ((item.paidrent || 0) > 0) breakdownParts.push('Rent ' + formatCurrency(item.paidrent));
-            if ((item.paidbal || 0) > 0) breakdownParts.push('Bal ' + formatCurrency(item.paidbal));
-            if ((item.charges_total || 0) > 0) breakdownParts.push('Charges ' + formatCurrency(item.charges_total));
+            if ((item.paidbal || 0) > 0) breakdownParts.push('Arrear ' + formatCurrency(item.paidbal));
+            if ((item.paidelec || 0) > 0) breakdownParts.push('Elec ' + formatCurrency(item.paidelec));
+            if ((item.paidwater || 0) > 0) breakdownParts.push('Water ' + formatCurrency(item.paidwater));
+            if ((item.charges_total || 0) > 0) breakdownParts.push('Charges ' + formatCurrency(item.charges_total) + (item.charges_text ? ' (' + esc(item.charges_text) + ')' : ''));
 
             return `
                 <div class="notif-modal-card ${isVoid ? 'is-void' : ''} ${unread ? 'is-unread' : ''} ${focused ? 'is-focused' : ''}" data-notif-id="${esc(item.id)}">
