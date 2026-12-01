@@ -1011,6 +1011,7 @@ $yearly_chart_json = json_encode(['labels' => $yearly_labels, 'data' => array_va
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
     <link rel="stylesheet" href="https://cdn.datatables.net/2.0.7/css/dataTables.bootstrap5.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/responsive/3.0.2/css/responsive.bootstrap5.css">
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
 </head>
 
 <body id="page-top">
@@ -1193,19 +1194,19 @@ $yearly_chart_json = json_encode(['labels' => $yearly_labels, 'data' => array_va
                     </div>
                 </div>
 
-                <div class="filter-pill" style="cursor: pointer;" onclick="document.getElementById('start_date').showPicker && document.getElementById('start_date').showPicker();">
+                <div class="filter-pill" style="cursor: pointer;" onclick="document.getElementById('start_date').focus();">
                     <i class="fas fa-calendar-alt"></i>
                     <div>
-                        <div class="filter-label">From</div>
-                        <input type="date" name="start_date" id="start_date" value="<?php echo htmlspecialchars($start_date); ?>" onclick="event.stopPropagation(); this.showPicker && this.showPicker();">
+                        <label for="start_date" class="mb-0 filter-label">From</label>
+                        <input type="text" name="start_date" id="start_date" class="datepicker border-0 p-0" readonly style="width: 82px;" value="<?php echo htmlspecialchars($start_date); ?>" onclick="event.stopPropagation();">
                     </div>
                 </div>
 
-                <div class="filter-pill" style="cursor: pointer;" onclick="document.getElementById('end_date').showPicker && document.getElementById('end_date').showPicker();">
+                <div class="filter-pill" style="cursor: pointer;" onclick="document.getElementById('end_date').focus();">
                     <i class="fas fa-calendar-check"></i>
                     <div>
-                        <div class="filter-label">To</div>
-                        <input type="date" name="end_date" id="end_date" value="<?php echo htmlspecialchars($end_date); ?>" onclick="event.stopPropagation(); this.showPicker && this.showPicker();">
+                        <label for="end_date" class="mb-0 filter-label">To</label>
+                        <input type="text" name="end_date" id="end_date" class="datepicker border-0 p-0" readonly style="width: 82px;" value="<?php echo htmlspecialchars($end_date); ?>" onclick="event.stopPropagation();">
                     </div>
                 </div>
 
@@ -1793,6 +1794,7 @@ $yearly_chart_json = json_encode(['labels' => $yearly_labels, 'data' => array_va
     </script>
 
     <script src="vendor/jquery/jquery.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
     <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 
     <script src="vendor/jquery-easing/jquery.easing.min.js"></script>
@@ -3160,6 +3162,13 @@ $yearly_chart_json = json_encode(['labels' => $yearly_labels, 'data' => array_va
         });
         window.addEventListener('load', function() {
             setTimeout(hideLoader, 400); // Hide loader after everything is loaded
+        });
+
+        // Initialize jQuery UI Datepickers (matches Collection pages)
+        $(function() {
+            $(".datepicker").datepicker({
+                dateFormat: 'yy-mm-dd'
+            });
         });
 
         // Quick date presets for dashboard filter

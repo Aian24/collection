@@ -30,6 +30,7 @@ $selectedBranch = isset($_POST['branchFilter']) ? $_POST['branchFilter'] : "";
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link href="css/sb-admin-2.min.css" rel="stylesheet">
     <link href="css/modern-dashboard.css?v=<?= time() ?>" rel="stylesheet">
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
     
     <style>
         .soa-workspace {
@@ -380,17 +381,17 @@ $selectedBranch = isset($_POST['branchFilter']) ? $_POST['branchFilter'] : "";
                                     <div class="col-md-6 mb-2">
                                         <div class="form-group mb-4">
                                             <label for="fromDateFilter" class="font-weight-bold text-gray-700 small text-uppercase">From Date</label>
-                                            <div class="input-icon-wrapper">
+                                            <div class="input-icon-wrapper" onclick="document.getElementById('fromDateFilter').focus();" style="cursor: pointer;">
                                                 <i class="fas fa-calendar-alt icon"></i>
-                                                <input type="date" id="fromDateFilter" name="fromDateFilter" class="form-control form-control-modern w-100" value="<?php echo isset($_POST['fromDateFilter']) ? htmlspecialchars($_POST['fromDateFilter']) : ''; ?>">
+                                                <input type="text" id="fromDateFilter" name="fromDateFilter" class="form-control form-control-modern datepicker w-100" placeholder="YYYY-MM-DD" readonly style="cursor: pointer;" value="<?php echo isset($_POST['fromDateFilter']) ? htmlspecialchars($_POST['fromDateFilter']) : ''; ?>">
                                             </div>
                                         </div>
                                         
                                         <div class="form-group mb-4">
                                             <label for="toDateFilter" class="font-weight-bold text-gray-700 small text-uppercase">To Date</label>
-                                            <div class="input-icon-wrapper">
+                                            <div class="input-icon-wrapper" onclick="document.getElementById('toDateFilter').focus();" style="cursor: pointer;">
                                                 <i class="fas fa-calendar-alt icon"></i>
-                                                <input type="date" id="toDateFilter" name="toDateFilter" class="form-control form-control-modern w-100" value="<?php echo isset($_POST['toDateFilter']) ? htmlspecialchars($_POST['toDateFilter']) : ''; ?>">
+                                                <input type="text" id="toDateFilter" name="toDateFilter" class="form-control form-control-modern datepicker w-100" placeholder="YYYY-MM-DD" readonly style="cursor: pointer;" value="<?php echo isset($_POST['toDateFilter']) ? htmlspecialchars($_POST['toDateFilter']) : ''; ?>">
                                             </div>
                                         </div>
 
@@ -465,6 +466,7 @@ $selectedBranch = isset($_POST['branchFilter']) ? $_POST['branchFilter'] : "";
 
     <!-- Core plugin JavaScript-->
     <script src="vendor/jquery/jquery.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
     <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="vendor/jquery-easing/jquery.easing.min.js"></script>
     <script src="js/sb-admin-2.min.js"></script>
@@ -723,6 +725,13 @@ $selectedBranch = isset($_POST['branchFilter']) ? $_POST['branchFilter'] : "";
                     } else {
                         alert(errMsg);
                     }
+                }
+            });
+
+            $(".datepicker").datepicker({
+                dateFormat: 'yy-mm-dd',
+                onSelect: function() {
+                    syncSoaPreview();
                 }
             });
 

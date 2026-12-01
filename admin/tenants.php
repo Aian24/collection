@@ -243,6 +243,7 @@ $conn->close(); // Close the database connection
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap4.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
 
     <style>
         /* Summary Cards Grid (Compact & Light) */
@@ -960,7 +961,7 @@ $conn->close(); // Close the database connection
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="started_date" class="form-label">Started Date:</label>
-                                    <input type="date" name="started_date" id="started_date" class="form-control" required>
+                                    <input type="text" name="started_date" id="started_date" class="form-control datepicker" placeholder="YYYY-MM-DD" value="<?= date('Y-m-d') ?>" readonly required style="cursor: pointer;">
                                 </div>
                             </div>
                         </div>
@@ -978,6 +979,7 @@ $conn->close(); // Close the database connection
 
     <!-- Core plugin JavaScript-->
     <script src="vendor/jquery/jquery.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
     <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="vendor/jquery-easing/jquery.easing.min.js"></script>
     <script src="js/sb-admin-2.min.js"></script>
@@ -990,6 +992,13 @@ $conn->close(); // Close the database connection
 
     <script>
         $(document).ready(function () {
+            // Initialize jQuery UI Datepicker (matches Collection pages)
+            $(".datepicker").datepicker({
+                dateFormat: 'yy-mm-dd',
+                changeMonth: true,
+                changeYear: true
+            });
+
             // Debug: Check for messages
             console.log('Success Message: <?= !empty($successMessage) ? addslashes($successMessage) : "none" ?>');
             console.log('Error Message: <?= !empty($errorMessage) ? addslashes($errorMessage) : "none" ?>');

@@ -1677,3 +1677,55 @@ body.dark-mode .notif-chip { background: rgba(255,255,255,0.08); }
     border-color: var(--accent-indigo);
     box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
 }
+
+/* ==========================================================
+   JQUERY UI DATEPICKER (Matches Collection Pages)
+   ========================================================== */
+.ui-datepicker {
+    z-index: 20000 !important;
+    font-family: 'Inter', sans-serif !important;
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    box-shadow: var(--shadow-hover) !important;
+    border-radius: var(--radius-md) !important;
+    border: 1px solid var(--border-color) !important;
+    padding: 0.45rem !important;
+}
+.ui-datepicker-header {
+    background: var(--card-subtle) !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    color: var(--text-primary) !important;
+}
+.ui-datepicker-title { color: var(--text-primary) !important; }
+.ui-datepicker th { color: var(--text-muted) !important; font-size: 0.72rem !important; font-weight: 700 !important; }
+.ui-datepicker td a,
+.ui-datepicker td span {
+    text-align: center !important;
+    border-radius: 6px !important;
+    border: none !important;
+    background: transparent !important;
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+    padding: 0.32rem !important;
+}
+.ui-datepicker td a:hover {
+    background: rgba(79, 70, 229, 0.12) !important;
+    color: var(--accent-indigo) !important;
+}
+.ui-datepicker td a.ui-state-active {
+    background: var(--accent-indigo) !important;
+    color: #ffffff !important;
+}
+.ui-datepicker td a.ui-state-highlight {
+    border: 1px solid var(--accent-indigo) !important;
+    color: var(--accent-indigo) !important;
+}
+.filter-pill input.datepicker {
+    width: 82px;
+    background: transparent !important;
+    border: none !important;
+    cursor: pointer !important;
+}
