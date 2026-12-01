@@ -1715,13 +1715,18 @@ body.dark-mode .notif-chip { background: rgba(255,255,255,0.08); }
     background: rgba(79, 70, 229, 0.12) !important;
     color: var(--accent-indigo) !important;
 }
-.ui-datepicker td a.ui-state-active {
-    background: var(--accent-indigo) !important;
-    color: #ffffff !important;
-}
 .ui-datepicker td a.ui-state-highlight {
     border: 1px solid var(--accent-indigo) !important;
+    background: rgba(79, 70, 229, 0.08) !important;
     color: var(--accent-indigo) !important;
+}
+.ui-datepicker td a.ui-state-active,
+.ui-datepicker td a.ui-state-active:hover,
+.ui-datepicker td a.ui-state-highlight.ui-state-active,
+.ui-datepicker td a.ui-state-highlight.ui-state-active:hover {
+    border: 1px solid var(--accent-indigo) !important;
+    background: var(--accent-indigo) !important;
+    color: #ffffff !important;
 }
 .filter-pill input.datepicker {
     width: 82px;
