@@ -655,20 +655,8 @@ $selectedBranch = isset($_POST['branchFilter']) ? $_POST['branchFilter'] : "";
             }
 
             function performUpdate() {
-                // Prevent update if a modal is open
-                if ($('.modal.show').length > 0) {
-                    lastUpdateTime = new Date().getTime(); // Reset timer without interrupting user
-                    return;
-                }
-                
                 lastUpdateTime = new Date().getTime();
-                if (window.location.pathname.includes('collection.php')) {
-                    if (typeof dataTable !== 'undefined') {
-                        dataTable.ajax.reload(null, false);
-                    }
-                } else {
-                    location.reload();
-                }
+                // Do not auto-reload SOA builder pages so partially entered form values are preserved.
             }
 
             $('#dashboardAutoUpdate').change(function() {
@@ -710,12 +698,33 @@ $selectedBranch = isset($_POST['branchFilter']) ? $_POST['branchFilter'] : "";
                 $('#stepSpace').toggleClass('done', !!space).toggleClass('active', !!tenant && !space);
                 $('#stepPeriod').toggleClass('done', !!(fromD && toD)).toggleClass('active', !!space && !(fromD && toD));
 
-                const ready = !!(branch && tenant && space && fromD && toD);
+                const ready = !!(branch && tenant && fromD && toD);
                 $('#previewStatusBadge')
                     .text(ready ? 'Ready to Generate' : 'Incomplete')
                     .removeClass('badge-secondary badge-success')
                     .addClass(ready ? 'badge-success' : 'badge-secondary');
             }
+
+            $('#soaForm').on('submit', function(e) {
+                const branch = $('#branchFilter').val();
+                const tenant = $('#tenantFilter').val().trim();
+                const fromD = $('#fromDateFilter').val();
+                const toD = $('#toDateFilter').val();
+                let errMsg = '';
+                if (!branch) errMsg = 'Please select a branch first.';
+                else if (!tenant) errMsg = 'Please select a tenant.';
+                else if (!fromD || !toD) errMsg = 'Please select both From and To dates.';
+                else if (fromD > toD) errMsg = 'From Date cannot be later than To Date.';
+
+                if (errMsg) {
+                    e.preventDefault();
+                    if (typeof ModernUI !== 'undefined') {
+                        ModernUI.toast('warning', 'Missing Details', errMsg);
+                    } else {
+                        alert(errMsg);
+                    }
+                }
+            });
 
             $('#branchFilter, #tenantFilter, #spacecodeFilter, #fromDateFilter, #toDateFilter').on('change input', syncSoaPreview);
             $('#tenantDropdown').on('click', 'option', function() { setTimeout(syncSoaPreview, 80); });

@@ -1,37 +1,42 @@
 <?php
 include 'config.php';
 
-// Get the selected branch and tenant from the GET request
-$selectedBranch = isset($_GET['branch']) ? $_GET['branch'] : '';
-$selectedTenant = isset($_GET['tenant']) ? $_GET['tenant'] : '';
+$selectedBranch = isset($_GET['branch']) ? trim($_GET['branch']) : '';
+$selectedTenant = isset($_GET['tenant']) ? trim($_GET['tenant']) : '';
 
-// Define the table based on the branch filter
-if ($selectedBranch == 'Sanko Market') {
-    $table = 'collected';
-} elseif ($selectedBranch == 'Nova Market') {
-    $table = 'collectednova';
-} elseif ($selectedBranch == 'APM') {
-    $table = 'collectedapm';
-} else {
-    $table = ''; // If no branch is selected, return no spacecodes
-}
+$branchTableMap = [
+    'Sanko Market' => 'collected',
+    'Nova Market'  => 'collectednova',
+    'APM'          => 'collectedapm',
+    'ACC'          => 'collectedacc',
+    'Ambulant'     => 'collectedacc',
+];
 
-// If a valid branch and tenant are selected, fetch spacecodes
-if ($table && $selectedTenant) {
-    // Fetch spacecodes from the database based on the selected branch and tenant
-    $sql = "SELECT DISTINCT spacecode FROM $table WHERE tenantname = '$selectedTenant'";
-    $result = $conn->query($sql);
+$table = $branchTableMap[$selectedBranch] ?? '';
 
-    if ($result->num_rows > 0) {
-        // Output spacecodes as options
-        while ($row = $result->fetch_assoc()) {
-            echo "<option value='" . $row['spacecode'] . "'>" . $row['spacecode'] . "</option>";
+if ($table && $selectedTenant !== '') {
+    $stmt = $conn->prepare("SELECT DISTINCT spacecode FROM `{$table}` WHERE tenantname = ? AND spacecode IS NOT NULL AND spacecode <> '' ORDER BY spacecode ASC");
+    if ($stmt) {
+        $stmt->bind_param('s', $selectedTenant);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($result && $result->num_rows > 0) {
+            while ($row = $result->fetch_assoc()) {
+                $sc = htmlspecialchars($row['spacecode'], ENT_QUOTES, 'UTF-8');
+                echo "<option value=\"{$sc}\">{$sc}</option>";
+            }
+        } else {
+            echo "<option value=\"\">No spacecodes found</option>";
         }
+        $stmt->close();
     } else {
-        echo "<option value=''>No spacecodes found</option>";
+        echo "<option value=\"\">Error loading spacecodes</option>";
     }
 } else {
-    echo "<option value=''>Select a branch and tenant first</option>";
+    echo "<option value=\"\">Select a branch and tenant first</option>";
 }
 
-$conn->close();
+if (isset($conn) && $conn) {
+    $conn->close();
+}
