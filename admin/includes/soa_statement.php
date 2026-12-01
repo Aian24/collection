@@ -373,14 +373,21 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             text-decoration: none;
             transition: all 0.15s ease;
         }
-        .tb-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+        .tb-btn:not(.tb-btn-primary):hover { background: #f8fafc; border-color: #cbd5e1; color: var(--ink); }
         .tb-btn-primary {
             background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
             color: #fff;
             border: none;
             box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
         }
-        .tb-btn-primary:hover { filter: brightness(1.06); color: #fff; }
+        .tb-btn-primary:hover,
+        .tb-btn-primary:focus {
+            background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
+            color: #fff;
+            border: none;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+            transform: translateY(-1px);
+        }
         .tb-toggle {
             display: inline-flex;
             align-items: center;
@@ -395,151 +402,142 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             cursor: pointer;
         }
 
-        /* ── A4 DOCUMENT SHEET ── */
+        /* ── DOCUMENT CONTAINER (FULL WIDTH ON SCREEN) ── */
         .soa-page-container {
-            max-width: 1120px;
-            margin: 22px auto 36px;
-            padding: 0 14px;
+            width: 100%;
+            max-width: none;
+            margin: 14px auto 28px;
+            padding: 0 18px;
         }
         .soa-sheet {
             background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-            padding: 26px 28px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+            padding: 28px 32px;
         }
 
-        /* Letterhead */
+        /* Formal Letterhead */
         .soa-letterhead {
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             justify-content: space-between;
-            gap: 16px;
+            gap: 20px;
             padding-bottom: 14px;
             border-bottom: 2px solid #0f172a;
-            margin-bottom: 14px;
+            margin-bottom: 16px;
         }
         .lh-brand {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 14px;
         }
         .lh-brand img {
-            height: 54px;
+            height: 56px;
             width: auto;
             object-fit: contain;
         }
         .lh-company {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 15px;
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            font-size: 18px;
             font-weight: 800;
-            color: var(--ink);
-            letter-spacing: -0.01em;
+            color: #0f172a;
+            letter-spacing: 0.01em;
+            text-transform: uppercase;
         }
         .lh-sub {
-            font-size: 11px;
-            color: var(--ink-muted);
+            font-size: 11.5px;
+            color: #475569;
             font-weight: 600;
             margin-top: 2px;
         }
         .lh-doc-meta {
             text-align: right;
         }
-        .lh-doc-badge {
-            display: inline-block;
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 14px;
+        .lh-doc-title {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            font-size: 20px;
             font-weight: 800;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            color: #1e3a8a;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            padding: 5px 12px;
-            border-radius: 8px;
+            color: #0f172a;
+            line-height: 1.1;
         }
         .lh-generated {
-            font-size: 10.5px;
-            color: var(--ink-muted);
+            font-size: 11px;
+            color: #475569;
             font-weight: 600;
             margin-top: 4px;
         }
 
-        /* Tenant Metadata Grid */
-        .tenant-meta-bar {
+        /* Real SOA Two-Box Info Block (Bill To + Period Summary) */
+        .soa-header-boxes {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 10px;
-            background: #f8fafc;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 12px 14px;
-            margin-bottom: 14px;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 16px;
+            margin-bottom: 18px;
         }
-        @media (max-width: 768px) {
-            .tenant-meta-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (max-width: 820px) {
+            .soa-header-boxes { grid-template-columns: 1fr; }
         }
-        .tm-label {
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--ink-muted);
-        }
-        .tm-val {
-            font-size: 12.5px;
-            font-weight: 800;
-            color: var(--ink);
-            margin-top: 2px;
-            word-break: break-word;
-        }
-
-        /* 4-Tile KPI Snapshot */
-        .soa-kpi-strip {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 10px;
-            margin-bottom: 16px;
-        }
-        @media (max-width: 768px) {
-            .soa-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
-        .soa-kpi {
-            border: 1px solid var(--border);
-            border-radius: 11px;
-            padding: 10px 12px;
+        .soa-info-box {
+            border: 1px solid #cbd5e1;
             background: #fff;
         }
-        .soa-kpi-lbl {
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--ink-muted);
-        }
-        .soa-kpi-num {
-            font-size: 16px;
+        .soa-info-box-head {
+            background: #f1f5f9;
+            border-bottom: 1px solid #cbd5e1;
+            padding: 6px 12px;
+            font-size: 10.5px;
             font-weight: 800;
-            margin-top: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #1e293b;
+        }
+        .soa-info-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .soa-info-table td {
+            padding: 5px 12px;
+            font-size: 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .soa-info-table tr:last-child td {
+            border-bottom: none;
+        }
+        .soa-info-lbl {
+            color: #64748b;
+            font-weight: 600;
+            width: 44%;
+        }
+        .soa-info-val {
+            color: #0f172a;
+            font-weight: 700;
+            text-align: right;
             font-variant-numeric: tabular-nums;
         }
-
-        /* Split Body: Ledger Table + Balance Due Card */
-        .soa-doc-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1.85fr) minmax(275px, 1fr);
-            gap: 16px;
-            align-items: start;
-        }
-        @media (max-width: 900px) {
-            .soa-doc-grid { grid-template-columns: 1fr; }
+        .soa-info-box.bill-to .soa-info-val {
+            text-align: left;
         }
 
+        .soa-section-title {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: #0f172a;
+            padding-bottom: 5px;
+            border-bottom: 1.5px solid #cbd5e1;
+            margin-bottom: 8px;
+        }
+
+        /* Itemized Schedule Table */
         .ledger-table-wrap {
-            border: 1px solid var(--border);
-            border-radius: 12px;
+            border: 1px solid #cbd5e1;
             overflow-x: auto;
             background: #fff;
+            margin-bottom: 20px;
         }
         table.soa-table {
             width: 100%;
@@ -547,35 +545,40 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             font-variant-numeric: tabular-nums;
         }
         table.soa-table th {
-            background: #1e293b;
-            color: #fff;
-            font-size: 10px;
-            font-weight: 700;
+            background: #f1f5f9;
+            color: #0f172a;
+            font-size: 10.5px;
+            font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            padding: 8px 7px;
+            padding: 8px 9px;
             text-align: left;
+            border-bottom: 2px solid #0f172a;
+            border-right: 1px solid #e2e8f0;
             white-space: nowrap;
         }
+        table.soa-table th:last-child { border-right: none; }
         table.soa-table th.num,
         table.soa-table td.num {
             text-align: right;
         }
         table.soa-table td {
-            padding: 6px 7px;
-            border-bottom: 1px solid #f1f5f9;
-            font-size: 11.5px;
-            color: var(--ink-soft);
+            padding: 6px 9px;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #f1f5f9;
+            font-size: 12px;
+            color: #1e293b;
             vertical-align: middle;
         }
+        table.soa-table td:last-child { border-right: none; }
         table.soa-table tbody tr:nth-child(even) {
-            background: #fafcff;
+            background: #fafafa;
         }
         table.soa-table tbody tr.row-unpaid {
-            background: #fef2f2 !important;
+            background: #fff5f5 !important;
         }
         table.soa-table tbody tr.row-unpaid td {
-            color: #b91c1c !important;
+            color: #991b1b !important;
             font-weight: 600;
         }
         table.soa-table tbody tr.row-other {
@@ -584,26 +587,52 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
         table.soa-table tfoot td {
             background: #f1f5f9;
             font-weight: 800;
-            color: var(--ink);
-            border-top: 2px solid #cbd5e1;
-            padding: 8px 7px;
-            font-size: 11.5px;
+            color: #0f172a;
+            border-top: 2px solid #0f172a;
+            padding: 8px 9px;
+            font-size: 12px;
         }
         body.hide-unpaid-rows tr.row-unpaid {
             display: none;
         }
 
-        /* Balances Summary Card */
-        .balance-card {
+        /* Bottom Invoice/SOA Footer Grid: Left Notice+Signatories, Right Balances Due */
+        .soa-bottom-grid {
+            display: grid;
+            grid-template-columns: 1.15fr minmax(340px, 460px);
+            gap: 24px;
+            align-items: start;
+        }
+        @media (max-width: 900px) {
+            .soa-bottom-grid { grid-template-columns: 1fr; }
+        }
+        .soa-notes-box {
             border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            overflow: hidden;
+            background: #f8fafc;
+            padding: 12px 14px;
+            font-size: 11.5px;
+            line-height: 1.55;
+            color: #334155;
+        }
+        .soa-notes-box strong {
+            display: block;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #0f172a;
+            margin-bottom: 4px;
+        }
+
+        /* Balances Summary Table/Card */
+        .balance-card {
+            border: 1px solid #94a3b8;
             background: #fff;
         }
         .balance-card-head {
-            background: #1e293b;
-            color: #fff;
-            padding: 9px 13px;
+            background: #f1f5f9;
+            color: #0f172a;
+            border-bottom: 2px solid #0f172a;
+            padding: 8px 14px;
             font-size: 11px;
             font-weight: 800;
             text-transform: uppercase;
@@ -613,12 +642,12 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             justify-content: space-between;
         }
         .balance-card-body {
-            padding: 12px 13px;
+            padding: 10px 14px 12px;
         }
         .bal-row-group {
-            padding-bottom: 7px;
-            margin-bottom: 7px;
-            border-bottom: 1px dashed #e2e8f0;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
         }
         .bal-line {
             display: flex;
@@ -628,8 +657,8 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
         }
         .balance-input {
             border: none;
-            border-bottom: 1px solid #cbd5e1;
-            padding: 3px 2px;
+            border-bottom: 1px dotted #cbd5e1;
+            padding: 2px;
             background: transparent;
             font-family: inherit;
             font-size: 12px;
@@ -637,15 +666,19 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             outline: none;
         }
         .balance-input:focus {
-            border-bottom: 2px solid var(--accent-blue);
+            border-bottom: 1.5px solid var(--accent-blue);
         }
         .balance-input.label-input {
-            width: 50%;
+            width: 54%;
             font-weight: 700;
-            color: var(--ink-soft);
+            color: #334155;
+            border-bottom: none;
+        }
+        .custom-field .balance-input.label-input {
+            border-bottom: 1px dotted #cbd5e1;
         }
         .balance-input.value-input {
-            width: 48%;
+            width: 44%;
             text-align: right;
             font-weight: 800;
             font-variant-numeric: tabular-nums;
@@ -655,16 +688,16 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             font-size: 10.5px;
             font-style: italic;
             color: var(--ink-muted);
-            border-bottom-style: dotted;
-            margin-top: 2px;
+            border-bottom: none;
+            margin-top: 1px;
         }
         .delete-btn {
             background: #fef2f2;
             border: 1px solid #fecaca;
             color: #dc2626;
-            border-radius: 6px;
-            width: 22px;
-            height: 22px;
+            border-radius: 4px;
+            width: 20px;
+            height: 20px;
             font-size: 13px;
             font-weight: 800;
             cursor: pointer;
@@ -675,24 +708,24 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
         }
         .add-field-btn {
             margin-top: 10px;
-            padding: 7px;
-            border: 1px dashed #93c5fd;
-            background: #eff6ff;
-            color: #1d4ed8;
-            border-radius: 8px;
+            padding: 6px;
+            border: 1px dashed #94a3b8;
+            background: #f8fafc;
+            color: #1e293b;
+            border-radius: 4px;
             text-align: center;
             font-size: 11.5px;
             font-weight: 700;
             cursor: pointer;
         }
-        .add-field-btn:hover { background: #dbeafe; }
+        .add-field-btn:hover { background: #f1f5f9; }
 
         .total-due-box {
-            margin-top: 10px;
-            background: #eef2ff;
-            border: 1.5px solid #a5b4fc;
-            border-radius: 10px;
-            padding: 9px 11px;
+            margin-top: 8px;
+            background: #f8fafc;
+            border-top: 2px solid #0f172a;
+            border-bottom: 4px double #0f172a;
+            padding: 8px 6px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -700,26 +733,27 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
         }
         .total-due-box .label-input {
             border: none !important;
-            color: #312e81;
+            color: #0f172a;
             font-weight: 800;
-            font-size: 12px;
-            width: 46%;
+            font-size: 12.5px;
+            letter-spacing: 0.03em;
+            width: 48%;
         }
         .total-due-box .value-input {
             border: none !important;
-            color: #1e1b4b;
+            color: #0f172a;
             font-weight: 900;
-            font-size: 15px;
-            width: 54%;
+            font-size: 16px;
+            width: 52%;
         }
 
         /* Signature Footer */
         .signature-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 48px;
-            margin-top: 42px;
-            padding-top: 8px;
+            gap: 32px;
+            margin-top: 38px;
+            padding-top: 6px;
         }
         .sig-box {
             text-align: center;
@@ -742,19 +776,21 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: var(--ink-muted);
+            color: #475569;
             margin-top: 5px;
         }
 
-        .badge-mini {
+        .status-tag {
             display: inline-block;
             padding: 1px 6px;
-            border-radius: 999px;
+            border-radius: 3px;
             font-size: 9.5px;
             font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
         }
-        .badge-unpaid { background: #fee2e2; color: #b91c1c; }
-        .badge-util { background: #fef3c7; color: #92400e; }
+        .tag-unpaid { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .tag-util { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
 
         /* Validation Error Card */
         .soa-error-card {
@@ -762,7 +798,7 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             margin: 48px auto;
             background: #fff;
             border: 1px solid #fecaca;
-            border-radius: 16px;
+            border-radius: 12px;
             padding: 28px;
             text-align: center;
             box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
@@ -778,6 +814,7 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
             }
             .no-print { display: none !important; }
             .soa-page-container {
+                width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -786,53 +823,81 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                 border: none !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
-                padding: 4mm !important;
+                padding: 2mm !important;
             }
-            .soa-letterhead { padding-bottom: 8px; margin-bottom: 8px; }
-            .lh-brand img { height: 44px; }
-            .tenant-meta-bar { padding: 7px 10px; margin-bottom: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .soa-kpi-strip { gap: 6px; margin-bottom: 10px; }
-            .soa-kpi { padding: 6px 8px; }
-            .soa-kpi-num { font-size: 12.5px; }
-            .soa-doc-grid {
+            .soa-letterhead { padding-bottom: 8px; margin-bottom: 10px; }
+            .lh-brand img { height: 42px; }
+            .lh-company { font-size: 15px; }
+            .lh-doc-title { font-size: 16px; }
+            .soa-header-boxes {
                 display: grid !important;
-                grid-template-columns: 1.9fr 1fr !important;
+                grid-template-columns: 1.15fr 1fr !important;
                 gap: 10px !important;
+                margin-bottom: 10px !important;
             }
+            .soa-info-box-head {
+                background: #f1f5f9 !important;
+                padding: 4px 8px !important;
+                font-size: 9px !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .soa-info-table td {
+                padding: 3px 8px !important;
+                font-size: 9.5px !important;
+            }
+            .ledger-table-wrap { margin-bottom: 12px !important; }
             table.soa-table th {
-                background: #1e293b !important;
-                color: #fff !important;
-                padding: 5px 5px !important;
+                background: #f1f5f9 !important;
+                color: #0f172a !important;
+                padding: 4px 6px !important;
                 font-size: 8.5px !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
             table.soa-table td {
-                padding: 4px 5px !important;
+                padding: 3.5px 6px !important;
                 font-size: 9px !important;
             }
-            table.soa-table tbody tr.row-unpaid {
-                background: #fef2f2 !important;
+            table.soa-table tfoot td {
+                background: #f1f5f9 !important;
+                padding: 5px 6px !important;
+                font-size: 9.5px !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+            table.soa-table tbody tr.row-unpaid {
+                background: #fff5f5 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .soa-bottom-grid {
+                display: grid !important;
+                grid-template-columns: 1.1fr 1fr !important;
+                gap: 14px !important;
+                page-break-inside: avoid;
+            }
             .balance-card-head {
-                background: #1e293b !important;
-                color: #fff !important;
+                background: #f1f5f9 !important;
+                color: #0f172a !important;
+                padding: 5px 10px !important;
+                font-size: 9.5px !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
             .total-due-box {
-                background: #eef2ff !important;
+                background: #f8fafc !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
             .balance-input {
                 border-bottom-color: #94a3b8 !important;
-                font-size: 10px !important;
+                font-size: 9.5px !important;
             }
+            .total-due-box .value-input { font-size: 13px !important; }
             .signature-grid {
-                margin-top: 34px !important;
+                margin-top: 28px !important;
+                gap: 20px !important;
             }
             @page {
                 size: A4 portrait;
@@ -884,141 +949,168 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
     <?php else: ?>
         <div class="soa-page-container">
             <div class="soa-sheet">
-                <!-- Letterhead -->
+                <!-- Formal Company Letterhead -->
                 <div class="soa-letterhead">
                     <div class="lh-brand">
                         <img src="../images/lc.png" alt="LC Lopez Logo">
                         <div>
                             <div class="lh-company">LC Lopez Resources, Inc.</div>
-                            <div class="lh-sub"><?php echo htmlspecialchars($selectedBranch); ?> · Collection &amp; Billing Statement</div>
+                            <div class="lh-sub"><?php echo htmlspecialchars($selectedBranch); ?> &middot; Market Leasing &amp; Collection Office</div>
                         </div>
                     </div>
                     <div class="lh-doc-meta">
-                        <div class="lh-doc-badge">Statement of Account</div>
-                        <div class="lh-generated">Generated <?php echo date('M d, Y · h:i A'); ?></div>
+                        <div class="lh-doc-title">Statement of Account</div>
+                        <div class="lh-generated">Date Issued: <?php echo date('M d, Y · h:i A'); ?></div>
                     </div>
                 </div>
 
-                <!-- Tenant Meta -->
-                <div class="tenant-meta-bar">
-                    <div>
-                        <div class="tm-label">Tenant Name</div>
-                        <div class="tm-val"><?php echo htmlspecialchars($selectedTenant); ?></div>
-                    </div>
-                    <div>
-                        <div class="tm-label">Branch &amp; Space Code</div>
-                        <div class="tm-val"><?php echo htmlspecialchars($selectedBranch . ($selectedSpacecode ? ' · ' . $selectedSpacecode : ' (All Spaces)')); ?></div>
-                    </div>
-                    <div>
-                        <div class="tm-label">Statement Period</div>
-                        <div class="tm-val"><?php echo htmlspecialchars($dateRangeDisplay); ?></div>
-                    </div>
-                    <div>
-                        <div class="tm-label">Daily Rate · Current Rent Bal</div>
-                        <div class="tm-val">₱<?php echo number_format($dailyRent, 2); ?>/day · ₱<?php echo number_format($ledgerRentBal, 2); ?></div>
-                    </div>
-                </div>
-
-                <!-- Period Payment Snapshot -->
-                <div class="soa-kpi-strip">
-                    <div class="soa-kpi">
-                        <div class="soa-kpi-lbl">Rent Paid (Period)</div>
-                        <div class="soa-kpi-num" style="color:#047857;">₱<?php echo number_format($totalPaidRent, 2); ?></div>
-                    </div>
-                    <div class="soa-kpi">
-                        <div class="soa-kpi-lbl">Arrears &amp; Utilities Paid</div>
-                        <div class="soa-kpi-num" style="color:#2563eb;">₱<?php echo number_format($utilitiesAndArrearsPaid, 2); ?></div>
-                    </div>
-                    <div class="soa-kpi">
-                        <div class="soa-kpi-lbl">Additional Charges</div>
-                        <div class="soa-kpi-num" style="color:#b45309;">₱<?php echo number_format($totalCharges, 2); ?></div>
-                    </div>
-                    <div class="soa-kpi" style="background:#f8fafc;">
-                        <div class="soa-kpi-lbl">Total Collected (<?php echo $totalPaidCount; ?> rcpts)</div>
-                        <div class="soa-kpi-num" style="color:#0f172a;">₱<?php echo number_format($totalCollected, 2); ?></div>
-                    </div>
-                </div>
-
-                <!-- Split Main Workspace -->
-                <div class="soa-doc-grid">
-                    <!-- Left: Full Ledger Table -->
-                    <div class="ledger-table-wrap">
-                        <table class="soa-table">
-                            <thead>
-                                <tr>
-                                    <th>Trans #</th>
-                                    <th>Date</th>
-                                    <th class="num">Rent</th>
-                                    <th class="num">Arrear</th>
-                                    <th class="num">Elec</th>
-                                    <th class="num">Water</th>
-                                    <th>Charges</th>
-                                    <th class="num">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (empty($ledgerRows)): ?>
-                                    <tr>
-                                        <td colspan="8" style="text-align:center;padding:24px;color:#94a3b8;">No records for the selected period.</td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($ledgerRows as $r): ?>
-                                        <?php if ($r['type'] === 'paid_rent'): ?>
-                                            <tr>
-                                                <td style="font-weight:700;color:#1d4ed8;">#<?php echo htmlspecialchars($r['tx']); ?></td>
-                                                <td><?php echo htmlspecialchars($r['date_label']); ?></td>
-                                                <td class="num" style="font-weight:700;color:#047857;"><?php echo number_format($r['paid_rent'], 2); ?></td>
-                                                <td class="num"><?php echo $r['paid_bal'] > 0 ? number_format($r['paid_bal'], 2) : '—'; ?></td>
-                                                <td class="num"><?php echo $r['paid_elec'] > 0 ? number_format($r['paid_elec'], 2) : '—'; ?></td>
-                                                <td class="num"><?php echo $r['paid_water'] > 0 ? number_format($r['paid_water'], 2) : '—'; ?></td>
-                                                <td style="max-width:150px;white-space:normal;"><?php echo $r['charges_str'] !== '' ? htmlspecialchars($r['charges_str']) : '—'; ?></td>
-                                                <td class="num" style="font-weight:800;color:#0f172a;"><?php echo number_format($r['row_total'], 2); ?></td>
-                                            </tr>
-                                        <?php elseif ($r['type'] === 'other_payment'): ?>
-                                            <tr class="row-other">
-                                                <td style="font-weight:700;color:#92400e;">#<?php echo htmlspecialchars($r['tx']); ?></td>
-                                                <td><?php echo htmlspecialchars($r['date_label']); ?> <span class="badge-mini badge-util">Util/Chg</span></td>
-                                                <td class="num">0.00</td>
-                                                <td class="num"><?php echo $r['paid_bal'] > 0 ? number_format($r['paid_bal'], 2) : '—'; ?></td>
-                                                <td class="num"><?php echo $r['paid_elec'] > 0 ? number_format($r['paid_elec'], 2) : '—'; ?></td>
-                                                <td class="num"><?php echo $r['paid_water'] > 0 ? number_format($r['paid_water'], 2) : '—'; ?></td>
-                                                <td style="max-width:150px;white-space:normal;"><?php echo $r['charges_str'] !== '' ? htmlspecialchars($r['charges_str']) : '—'; ?></td>
-                                                <td class="num" style="font-weight:800;color:#92400e;"><?php echo number_format($r['row_total'], 2); ?></td>
-                                            </tr>
-                                        <?php else: ?>
-                                            <tr class="row-unpaid">
-                                                <td>—</td>
-                                                <td><?php echo htmlspecialchars($r['date_label']); ?> <span class="badge-mini badge-unpaid">Unpaid Rent</span></td>
-                                                <td class="num"><?php echo number_format($r['paid_rent'], 2); ?> (Due)</td>
-                                                <td class="num">—</td>
-                                                <td class="num">—</td>
-                                                <td class="num">—</td>
-                                                <td>—</td>
-                                                <td class="num">0.00</td>
-                                            </tr>
-                                        <?php endif; ?>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colspan="2" style="text-align:right;">Period Paid Totals:</td>
-                                    <td class="num"><?php echo number_format($totalPaidRent, 2); ?></td>
-                                    <td class="num"><?php echo number_format($totalPaidBalance, 2); ?></td>
-                                    <td class="num"><?php echo number_format($totalPaidElec, 2); ?></td>
-                                    <td class="num"><?php echo number_format($totalPaidWater, 2); ?></td>
-                                    <td>₱<?php echo number_format($totalCharges, 2); ?></td>
-                                    <td class="num">₱<?php echo number_format($totalCollected, 2); ?></td>
-                                </tr>
-                            </tfoot>
+                <!-- Two-Column Formal Account Info & Period Summary -->
+                <div class="soa-header-boxes">
+                    <div class="soa-info-box bill-to">
+                        <div class="soa-info-box-head">Account / Tenant Details</div>
+                        <table class="soa-info-table">
+                            <tr>
+                                <td class="soa-info-lbl">Tenant Name:</td>
+                                <td class="soa-info-val"><?php echo htmlspecialchars($selectedTenant); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="soa-info-lbl">Branch &amp; Space Code:</td>
+                                <td class="soa-info-val"><?php echo htmlspecialchars($selectedBranch . ($selectedSpacecode ? ' · ' . $selectedSpacecode : ' (All Spaces)')); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="soa-info-lbl">Contract Daily Rate:</td>
+                                <td class="soa-info-val">₱<?php echo number_format($dailyRent, 2); ?> / day</td>
+                            </tr>
+                            <tr>
+                                <td class="soa-info-lbl">Current Ledger Rent Bal:</td>
+                                <td class="soa-info-val">₱<?php echo number_format($ledgerRentBal, 2); ?></td>
+                            </tr>
                         </table>
                     </div>
 
-                    <!-- Right: Editable Balances Due Breakdown -->
+                    <div class="soa-info-box">
+                        <div class="soa-info-box-head">Period Collection Summary</div>
+                        <table class="soa-info-table">
+                            <tr>
+                                <td class="soa-info-lbl">Statement Period:</td>
+                                <td class="soa-info-val"><?php echo htmlspecialchars($dateRangeDisplay); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="soa-info-lbl">Rent Paid (<?php echo $totalPaidCount; ?> rcpts):</td>
+                                <td class="soa-info-val" style="color:#047857;">₱<?php echo number_format($totalPaidRent, 2); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="soa-info-lbl">Arrears &amp; Utilities Paid:</td>
+                                <td class="soa-info-val">₱<?php echo number_format($utilitiesAndArrearsPaid, 2); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="soa-info-lbl">Other Charges / Total Paid:</td>
+                                <td class="soa-info-val">₱<?php echo number_format($totalCharges, 2); ?> / ₱<?php echo number_format($totalCollected, 2); ?></td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Section I: Full-Width Itemized Schedule -->
+                <div class="soa-section-title">I. Itemized Collection &amp; Daily Rent Schedule</div>
+                <div class="ledger-table-wrap">
+                    <table class="soa-table">
+                        <thead>
+                            <tr>
+                                <th>Trans # / Ref</th>
+                                <th>Date</th>
+                                <th class="num">Rent</th>
+                                <th class="num">Arrear</th>
+                                <th class="num">Electricity</th>
+                                <th class="num">Water</th>
+                                <th>Charges</th>
+                                <th class="num">Total Paid</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($ledgerRows)): ?>
+                                <tr>
+                                    <td colspan="8" style="text-align:center;padding:24px;color:#94a3b8;">No records for the selected period.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($ledgerRows as $r): ?>
+                                    <?php if ($r['type'] === 'paid_rent'): ?>
+                                        <tr>
+                                            <td style="font-weight:700;color:#1d4ed8;">#<?php echo htmlspecialchars($r['tx']); ?></td>
+                                            <td><?php echo htmlspecialchars($r['date_label']); ?></td>
+                                            <td class="num" style="font-weight:700;color:#047857;"><?php echo number_format($r['paid_rent'], 2); ?></td>
+                                            <td class="num"><?php echo $r['paid_bal'] > 0 ? number_format($r['paid_bal'], 2) : '—'; ?></td>
+                                            <td class="num"><?php echo $r['paid_elec'] > 0 ? number_format($r['paid_elec'], 2) : '—'; ?></td>
+                                            <td class="num"><?php echo $r['paid_water'] > 0 ? number_format($r['paid_water'], 2) : '—'; ?></td>
+                                            <td style="max-width:220px;white-space:normal;"><?php echo $r['charges_str'] !== '' ? htmlspecialchars($r['charges_str']) : '—'; ?></td>
+                                            <td class="num" style="font-weight:800;color:#0f172a;"><?php echo number_format($r['row_total'], 2); ?></td>
+                                        </tr>
+                                    <?php elseif ($r['type'] === 'other_payment'): ?>
+                                        <tr class="row-other">
+                                            <td style="font-weight:700;color:#92400e;">#<?php echo htmlspecialchars($r['tx']); ?></td>
+                                            <td><?php echo htmlspecialchars($r['date_label']); ?> <span class="status-tag tag-util">Util/Chg</span></td>
+                                            <td class="num">0.00</td>
+                                            <td class="num"><?php echo $r['paid_bal'] > 0 ? number_format($r['paid_bal'], 2) : '—'; ?></td>
+                                            <td class="num"><?php echo $r['paid_elec'] > 0 ? number_format($r['paid_elec'], 2) : '—'; ?></td>
+                                            <td class="num"><?php echo $r['paid_water'] > 0 ? number_format($r['paid_water'], 2) : '—'; ?></td>
+                                            <td style="max-width:220px;white-space:normal;"><?php echo $r['charges_str'] !== '' ? htmlspecialchars($r['charges_str']) : '—'; ?></td>
+                                            <td class="num" style="font-weight:800;color:#92400e;"><?php echo number_format($r['row_total'], 2); ?></td>
+                                        </tr>
+                                    <?php else: ?>
+                                        <tr class="row-unpaid">
+                                            <td><span class="status-tag tag-unpaid">UNPAID</span></td>
+                                            <td><?php echo htmlspecialchars($r['date_label']); ?></td>
+                                            <td class="num"><?php echo number_format($r['paid_rent'], 2); ?> (Due)</td>
+                                            <td class="num">—</td>
+                                            <td class="num">—</td>
+                                            <td class="num">—</td>
+                                            <td>—</td>
+                                            <td class="num">0.00</td>
+                                        </tr>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2" style="text-align:right;text-transform:uppercase;letter-spacing:0.04em;">Period Paid Totals:</td>
+                                <td class="num"><?php echo number_format($totalPaidRent, 2); ?></td>
+                                <td class="num"><?php echo number_format($totalPaidBalance, 2); ?></td>
+                                <td class="num"><?php echo number_format($totalPaidElec, 2); ?></td>
+                                <td class="num"><?php echo number_format($totalPaidWater, 2); ?></td>
+                                <td>₱<?php echo number_format($totalCharges, 2); ?></td>
+                                <td class="num">₱<?php echo number_format($totalCollected, 2); ?></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Section II: Notice + Signatories on Left, Outstanding Balances Due on Right -->
+                <div class="soa-section-title">II. Balances Due &amp; Acknowledgement</div>
+                <div class="soa-bottom-grid">
+                    <div>
+                        <div class="soa-notes-box">
+                            <strong>Reminders &amp; Payment Terms</strong>
+                            Please verify all entries above against your official collection receipts. Settle any remaining unpaid rent, utility charges, or arrears promptly at the <?php echo htmlspecialchars($selectedBranch); ?> collection office. Discrepancies should be reported within 5 business days of statement receipt.
+                        </div>
+
+                        <div class="signature-grid">
+                            <div class="sig-box">
+                                <input type="text" class="sig-name-input" id="issuerName" placeholder="Issued By Name" value="<?php echo htmlspecialchars($issuerDefault); ?>">
+                                <div class="sig-role">Prepared / Issued By</div>
+                            </div>
+                            <div class="sig-box">
+                                <input type="text" class="sig-name-input" id="receiverName" placeholder="Tenant / Representative Name">
+                                <div class="sig-role">Received By (Signature over Printed Name)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Formal Outstanding Balance Due Box -->
                     <div class="balance-card">
                         <div class="balance-card-head">
-                            <span>Balances Due Summary</span>
-                            <span style="opacity:0.8;font-size:9.5px;">Editable before print</span>
+                            <span>Outstanding Balances Due</span>
+                            <span class="no-print" style="opacity:0.75;font-size:9.5px;font-weight:600;">Editable before print</span>
                         </div>
                         <div class="balance-card-body">
                             <div class="bal-row-group">
@@ -1065,7 +1157,7 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                             <div id="customFieldsContainer"></div>
 
                             <div class="total-due-box">
-                                <input type="text" class="balance-input label-input" value="TOTAL DUE:" readonly>
+                                <input type="text" class="balance-input label-input" value="TOTAL AMOUNT DUE:" readonly>
                                 <input type="text" class="balance-input value-input" id="totalBalance" value="<?php echo number_format($defaultTotalDue, 2); ?>" readonly>
                             </div>
 
@@ -1073,18 +1165,6 @@ $defaultTotalDue = $unpaidRentAmount + $ledgerArrearsBal + $ledgerElecBal + $led
                                 <i class="fas fa-plus mr-1"></i> Add Custom Fee / Adjustment
                             </div>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Signatory Footer -->
-                <div class="signature-grid">
-                    <div class="sig-box">
-                        <input type="text" class="sig-name-input" id="issuerName" placeholder="Issued By Name" value="<?php echo htmlspecialchars($issuerDefault); ?>">
-                        <div class="sig-role">Prepared / Issued By</div>
-                    </div>
-                    <div class="sig-box">
-                        <input type="text" class="sig-name-input" id="receiverName" placeholder="Tenant / Representative Name">
-                        <div class="sig-role">Received By (Signature over Printed Name)</div>
                     </div>
                 </div>
             </div>
