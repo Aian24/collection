@@ -64,30 +64,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $oldTenantData = $oldDataResult->fetch_assoc();
     $oldDataStmt->close();
 
-    // Check for duplicate tenant name, tenant code, or space code (excluding current tenant)
-    $checkQuery = "SELECT * FROM $tableName WHERE (tenantname = ? OR tenantcode = ? OR spacecode = ?) AND id != ?";
+    // Check uniqueness strictly by Space Code (excluding current tenant row)
+    $checkQuery = "SELECT * FROM $tableName WHERE LOWER(spacecode) = LOWER(?) AND id != ?";
     $checkStmt = $conn->prepare($checkQuery);
-    $checkStmt->bind_param("sssi", $tenantName, $tenantCode, $spaceCode, $id);
+    $checkStmt->bind_param("si", $spaceCode, $id);
     $checkStmt->execute();
     $checkResult = $checkStmt->get_result();
     
     if ($checkResult->num_rows > 0) {
-        // Duplicate found - determine which field is duplicate
-        $duplicate = $checkResult->fetch_assoc();
-        $duplicateFields = [];
-        
-        if (strtolower($duplicate['tenantname']) === strtolower($tenantName)) {
-            $duplicateFields[] = "Tenant Name '" . htmlspecialchars($tenantName) . "'";
-        }
-        if (strtolower($duplicate['tenantcode']) === strtolower($tenantCode)) {
-            $duplicateFields[] = "Tenant Code '" . htmlspecialchars($tenantCode) . "'";
-        }
-        if (strtolower($duplicate['spacecode']) === strtolower($spaceCode)) {
-            $duplicateFields[] = "Space Code '" . htmlspecialchars($spaceCode) . "'";
-        }
-        
-        $duplicateMessage = implode(", ", $duplicateFields);
-        $_SESSION['errorMessage'] = "Cannot update tenant. " . $duplicateMessage . " already exists in " . strtoupper($branch) . " branch!";
+        $_SESSION['errorMessage'] = "Cannot update tenant. Space Code '" . htmlspecialchars($spaceCode) . "' already exists in " . strtoupper($branch) . " branch!";
         $checkStmt->close();
         $conn->close();
         header("Location: " . $redirectUrl);

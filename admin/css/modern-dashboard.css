@@ -2338,3 +2338,59 @@ body.dark-mode .notif-chip {
     border: none !important;
     cursor: pointer !important;
 }
+
+/* ==========================================================
+   TENANTS STATUS FILTER PILLS & COMPACT BULK UPLOAD MODAL
+   ========================================================== */
+.tenant-status-pills {
+    display: inline-flex;
+    align-items: center;
+    background: var(--card-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 4px;
+}
+.tenant-status-filter {
+    border: none !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    padding: 5px 12px !important;
+    border-radius: 7px !important;
+    transition: all 0.16s ease !important;
+    box-shadow: none !important;
+}
+.tenant-status-filter:hover {
+    color: var(--text-primary) !important;
+    background: rgba(79, 70, 229, 0.08) !important;
+}
+.tenant-status-filter.active {
+    background: var(--accent-indigo) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28) !important;
+}
+#bulkUpdateModal .form-label {
+    font-size: 0.7rem !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 4px !important;
+    display: block;
+}
+#bulkUpdateModal .form-select,
+#bulkUpdateModal .form-control {
+    height: 36px !important;
+    padding: 0.32rem 0.65rem !important;
+    font-size: 0.81rem !important;
+}
+#bulkUpdateModal .bulk-dropzone-compact {
+    border: 2px dashed #4e73df !important;
+    background: var(--card-subtle) !important;
+    border-radius: 10px;
+    padding: 14px 16px !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}

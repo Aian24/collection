@@ -141,10 +141,10 @@ if ($validationError === '') {
             $rawElec = floatval($tRow['elecbal'] ?? 0) + floatval($tRow['elecarrear'] ?? 0);
             $rawWater = floatval($tRow['waterbal'] ?? 0) + floatval($tRow['waterarrear'] ?? 0);
 
-            $ledgerRentBal = ($rawRentBal < 0) ? abs($rawRentBal) : 0.0;
-            $ledgerArrearsBal = ($rawRunningBal < 0) ? abs($rawRunningBal) : 0.0;
-            $ledgerElecBal = ($rawElec < 0) ? abs($rawElec) : 0.0;
-            $ledgerWaterBal = ($rawWater < 0) ? abs($rawWater) : 0.0;
+            $ledgerRentBal = ($rawRentBal > 0) ? $rawRentBal : 0.0;
+            $ledgerArrearsBal = ($rawRunningBal > 0) ? $rawRunningBal : 0.0;
+            $ledgerElecBal = ($rawElec > 0) ? $rawElec : 0.0;
+            $ledgerWaterBal = ($rawWater > 0) ? $rawWater : 0.0;
         }
         $tStmt->close();
     }

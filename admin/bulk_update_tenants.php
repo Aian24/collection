@@ -6,6 +6,7 @@ ini_set('log_errors', 1);
 
 ob_start();
 include '../config.php';
+require_once 'includes/tenant_helpers.php';
 if (file_exists('tenant_history_logger.php')) {
     require_once 'tenant_history_logger.php';
 }
@@ -19,526 +20,561 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Check if user is logged in
-if (!isset($_SESSION["username"])) {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Unauthorized access']);
-    exit();
-}
-
-// Check if it's a POST request
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Invalid request method']);
-    exit();
-}
-
-// Check if file was uploaded
-if (!isset($_FILES['bulkUpdateCsvFile']) || $_FILES['bulkUpdateCsvFile']['error'] !== UPLOAD_ERR_OK) {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'No file uploaded or upload error']);
-    exit();
-}
-
-// Check if branch is provided
-if (!isset($_POST['bulkUpdateBranch']) || empty($_POST['bulkUpdateBranch'])) {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Branch not selected']);
-    exit();
-}
-
-$branch = $_POST['bulkUpdateBranch'];
-$updateType = strtolower(trim($_POST['updateType'] ?? 'rent'));
-if (!in_array($updateType, ['rent', 'electricity', 'water'])) {
-    $updateType = 'rent';
-}
-
-// Validate branch against allowed tables
-$tables_query = "SHOW TABLES";
-$tables_result = $conn->query($tables_query);
-$allowedTables = [];
-
-while ($table = $tables_result->fetch_array()) {
-    $table_name = $table[0];
-    if (!str_starts_with($table_name, 'collected') && 
-        (in_array($table_name, ['apm', 'nova', 'sanko']) || 
-        $conn->query("SHOW TABLES LIKE 'collected$table_name'")->num_rows > 0)) {
-        $allowedTables[] = $table_name;
+function sendBulkJsonResponse(array $payload): void {
+    if (ob_get_length()) {
+        ob_clean();
     }
-}
-
-if (!in_array($branch, $allowedTables)) {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Invalid branch selected']);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-cache, must-revalidate');
+    header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
+    echo json_encode($payload);
     exit();
 }
 
-// Process the uploaded file
+if (!isset($_SESSION["username"])) {
+    sendBulkJsonResponse(['success' => false, 'message' => 'Unauthorized access']);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    sendBulkJsonResponse(['success' => false, 'message' => 'Invalid request method']);
+}
+
+if (!isset($_FILES['bulkUpdateCsvFile']) || $_FILES['bulkUpdateCsvFile']['error'] !== UPLOAD_ERR_OK) {
+    sendBulkJsonResponse(['success' => false, 'message' => 'No file uploaded or upload error']);
+}
+
+if (empty($_POST['bulkUpdateBranch'])) {
+    sendBulkJsonResponse(['success' => false, 'message' => 'Branch not selected']);
+}
+
+$branch = trim($_POST['bulkUpdateBranch']);
+$requestedUpdateType = strtolower(trim($_POST['updateType'] ?? 'auto'));
+if (!in_array($requestedUpdateType, ['auto', 'rent', 'electricity', 'water'], true)) {
+    $requestedUpdateType = 'auto';
+}
+
+$dryRun = !empty($_POST['dry_run']) && ($_POST['dry_run'] === '1' || $_POST['dry_run'] === 'true');
+$requestedSignMode = strtolower(trim($_POST['signMode'] ?? 'auto'));
+if (!in_array($requestedSignMode, ['auto', 'accounting', 'ledger', 'invert'], true)) {
+    $requestedSignMode = 'auto';
+}
+$sheetIndex = isset($_POST['sheetIndex']) && $_POST['sheetIndex'] !== '' ? max(0, (int)$_POST['sheetIndex']) : null;
+$archiveMissing = !empty($_POST['archive_missing']) && ($_POST['archive_missing'] === '1' || $_POST['archive_missing'] === 'true');
+
+$allowedTables = getAllowedTenantTables($conn);
+if (!in_array($branch, $allowedTables, true)) {
+    sendBulkJsonResponse(['success' => false, 'message' => 'Invalid branch selected']);
+}
+
 $file = $_FILES['bulkUpdateCsvFile'];
 $fileName = $file['name'];
 $fileSize = $file['size'];
 $fileTmpName = $file['tmp_name'];
-
-// Get file extension to determine file type
 $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
 
-// Validate file type - now supports CSV, XLS, and XLSX
-$allowedExtensions = ['csv', 'xls', 'xlsx'];
-if (!in_array($fileExtension, $allowedExtensions)) {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Only CSV, XLS, and XLSX files are allowed']);
-    exit();
+if (!in_array($fileExtension, ['csv', 'xls', 'xlsx'], true)) {
+    sendBulkJsonResponse(['success' => false, 'message' => 'Only CSV, XLS, and XLSX files are allowed']);
 }
-
-// Validate file size (50MB max - increased for large datasets)
 if ($fileSize > 50 * 1024 * 1024) {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'File size exceeds 50MB limit']);
-    exit();
+    sendBulkJsonResponse(['success' => false, 'message' => 'File size exceeds 50MB limit']);
 }
 
-// Function to read data from file (CSV or Excel)
-function readFileData($fileTmpName, $fileExtension) {
+function readBulkFileData(string $fileTmpName, string $fileExtension, ?int $sheetIndex = null): array {
     $data = [];
-    
+    $selectedSheetTitle = 'CSV Data';
+
     if ($fileExtension === 'csv') {
-        // Read CSV file
         $handle = fopen($fileTmpName, 'r');
         if ($handle === false) {
             throw new Exception('Unable to read CSV file');
         }
-        
         while (($line = fgetcsv($handle)) !== false) {
             $data[] = $line;
         }
         fclose($handle);
-    } else {
-        // Read Excel file using PhpSpreadsheet
-        try {
-            $reader = IOFactory::createReaderForFile($fileTmpName);
-            $reader->setReadDataOnly(true);
-            $reader->setReadEmptyCells(false);
-            $spreadsheet = $reader->load($fileTmpName);
-            $worksheet = $spreadsheet->getActiveSheet();
-            
-            $highestRow = $worksheet->getHighestRow();
-            $highestColumn = $worksheet->getHighestColumn();
-            $highestColumnIndex = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($highestColumn);
-            
-            for ($row = 1; $row <= $highestRow; $row++) {
-                $rowData = [];
-                for ($col = 1; $col <= $highestColumnIndex; $col++) {
-                    $columnLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col);
-                    $cell = $worksheet->getCell($columnLetter . $row);
-                    
-                    // Get the formatted value first, then calculated value as fallback
-                    $cellValue = $cell->getFormattedValue();
-                    
-                    // If it's a numeric cell and formatted value looks like scientific notation, get calculated value
-                    if ($cell->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC) {
-                        $calculatedValue = $cell->getCalculatedValue();
-                        // Check if the formatted value contains scientific notation patterns or malformed numbers
-                        if (is_numeric($calculatedValue) && 
-                            (strpos($cellValue, 'E') !== false || 
-                             strpos($cellValue, 'e') !== false || 
-                             preg_match('/\d+\-\d+$/', $cellValue) || // Pattern like "123-45" at end
-                             !is_numeric($cellValue))) {
-                            $cellValue = number_format($calculatedValue, 2, '.', '');
-                        }
-                    }
-                    
-                    // Convert null to empty string for consistency
-                    $rowData[] = $cellValue === null ? '' : (string)$cellValue;
-                }
-                $data[] = $rowData;
-            }
-        } catch (ReaderException $e) {
-            throw new Exception('Error reading Excel file: ' . $e->getMessage());
-        } catch (Exception $e) {
-            throw new Exception('Error processing Excel file: ' . $e->getMessage());
-        }
+        return ['rows' => $data, 'sheetTitle' => $selectedSheetTitle];
     }
-    
-    return $data;
+
+    try {
+        $reader = IOFactory::createReaderForFile($fileTmpName);
+        $reader->setReadDataOnly(true);
+        $reader->setReadEmptyCells(false);
+        $spreadsheet = $reader->load($fileTmpName);
+
+        $sheetCount = $spreadsheet->getSheetCount();
+        if ($sheetIndex !== null && $sheetIndex >= 0 && $sheetIndex < $sheetCount) {
+            $worksheet = $spreadsheet->getSheet($sheetIndex);
+        } else {
+            $worksheet = $spreadsheet->getActiveSheet();
+        }
+        $selectedSheetTitle = $worksheet->getTitle();
+
+        $highestRow = $worksheet->getHighestRow();
+        $highestColumn = $worksheet->getHighestColumn();
+        $highestColumnIndex = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($highestColumn);
+
+        for ($row = 1; $row <= $highestRow; $row++) {
+            $rowData = [];
+            for ($col = 1; $col <= $highestColumnIndex; $col++) {
+                $columnLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col);
+                $cell = $worksheet->getCell($columnLetter . $row);
+                $cellValue = $cell->getFormattedValue();
+
+                if ($cell->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC) {
+                    $calculatedValue = $cell->getCalculatedValue();
+                    if (is_numeric($calculatedValue) &&
+                        (strpos((string)$cellValue, 'E') !== false ||
+                         strpos((string)$cellValue, 'e') !== false ||
+                         preg_match('/\d+\-\d+$/', (string)$cellValue) ||
+                         !is_numeric($cellValue))) {
+                        $cellValue = number_format((float)$calculatedValue, 2, '.', '');
+                    }
+                }
+                $rowData[] = $cellValue === null ? '' : (string)$cellValue;
+            }
+            $data[] = $rowData;
+        }
+    } catch (ReaderException $e) {
+        throw new Exception('Error reading Excel file: ' . $e->getMessage());
+    }
+
+    return ['rows' => $data, 'sheetTitle' => $selectedSheetTitle];
 }
 
-// Read file data
 try {
-    $fileData = readFileData($fileTmpName, $fileExtension);
-    
-    // Log successful file reading for debugging
-    error_log("Successfully read " . count($fileData) . " rows from $fileExtension file: $fileName");
+    $loaded = readBulkFileData($fileTmpName, $fileExtension, $sheetIndex);
+    $fileData = $loaded['rows'];
+    $activeSheetTitle = $loaded['sheetTitle'];
 } catch (Exception $e) {
-    // Log the error for debugging
     error_log("Error reading file $fileName ($fileExtension): " . $e->getMessage());
-    
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'Error reading file: ' . $e->getMessage()]);
-    exit();
+    sendBulkJsonResponse(['success' => false, 'message' => 'Error reading file: ' . $e->getMessage()]);
 }
-
-// Process the data
-$lineNumber = 0;
-$updated = 0;
-$inserted = 0;
-$skipped = 0;
-$errors = [];
-$headerChecked = false; // Flag to track if we've checked for headers
-$headerColMap = [
-    'spacecode' => null,
-    'name' => null,
-    'arrear' => null,
-    'balance' => null,
-    'total' => null
-];
-$processedTenants = []; // Track processed tenants to avoid duplicates
 
 // Function to clean currency amounts with support for accounting (101.57), negative numbers, and dashes
-$cleanAmount = function($val) {
+$cleanAmount = function($val): string {
     if ($val === null || $val === '') return '0.00';
     $s = trim((string)$val);
     if ($s === '-' || $s === '--' || $s === '') return '0.00';
     $isNeg = false;
-    if (preg_match('/^\((.+)\)$/', $s, $m)) {
+    if (preg_match('/^\s*[^\d(-]*\(([^)]+)\)[^\d)]*\s*$/', $s, $m)) {
         $isNeg = true;
         $s = $m[1];
-    } elseif (strpos($s, '-') === 0) {
+    } elseif (preg_match('/^[^\d-]*-\s*(.+)$/', $s, $m)) {
         $isNeg = true;
-        $s = substr($s, 1);
+        $s = $m[1];
     }
     $s = preg_replace('/[^\d.]/', '', $s);
     if (!is_numeric($s) || $s === '') return '0.00';
     $num = (float)$s;
     if ($isNeg) $num = -$num;
+    if (abs($num) < 0.005) $num = 0.0;
     return number_format($num, 2, '.', '');
 };
 
+// Auto-detect updateType and signMode when requested
+function detectBulkFileMeta(array $fileData, string $fileName, string $sheetTitle): array {
+    $ctxText = strtolower($fileName . ' ' . $sheetTitle);
+    $headerText = '';
+    $balCols = [];
+    $foundHeader = false;
+    $parenCount = 0;
+    $posCount = 0;
+    $negCount = 0;
+    $posSum = 0.0;
+    $negSum = 0.0;
+
+    foreach ($fileData as $line) {
+        if (empty(array_filter($line, fn($v) => trim((string)$v) !== ''))) continue;
+
+        if (!$foundHeader) {
+            $matchedCols = 0;
+            $tmpSimpleList = [];
+            $candBalCols = [];
+            foreach ($line as $idx => $val) {
+                $s = preg_replace('/[^a-z0-9]/', '', strtolower(trim((string)$val)));
+                if ($s === '') continue;
+                $tmpSimpleList[] = $s;
+                if (strpos($s, 'scode') !== false || strpos($s, 'space') !== false || strpos($s, 'stall') !== false) $matchedCols++;
+                elseif (strpos($s, 'tenant') !== false || strpos($s, 'sname') !== false || strpos($s, 'name') !== false) $matchedCols++;
+                elseif (strpos($s, 'daily') !== false) $matchedCols++;
+                elseif (strpos($s, 'arrear') !== false || strpos($s, 'balance') !== false || strpos($s, 'bal') !== false || strpos($s, 'runningbal') !== false) {
+                    $matchedCols++;
+                    $candBalCols[] = $idx;
+                }
+            }
+            if ($matchedCols >= 2) {
+                $foundHeader = true;
+                $headerText = implode(' ', $tmpSimpleList);
+                $balCols = $candBalCols;
+                continue;
+            }
+            if ($matchedCols === 1) continue;
+        }
+
+        // Sample numeric balances from data rows (skip category/total rows where space col might be empty)
+        $colsToCheck = !empty($balCols) ? $balCols : [2, 3, 4, 5];
+        foreach ($colsToCheck as $cIdx) {
+            if (!isset($line[$cIdx])) continue;
+            $raw = trim((string)$line[$cIdx]);
+            if ($raw === '' || $raw === '-' || $raw === '--') continue;
+            $isNeg = false;
+            if (preg_match('/^\s*[^\d(-]*\(([^)]+)\)[^\d)]*\s*$/', $raw, $m)) {
+                $parenCount++;
+                $isNeg = true;
+                $clean = preg_replace('/[^\d.]/', '', $m[1]);
+            } else {
+                if (preg_match('/^[^\d-]*-\s*/', $raw)) $isNeg = true;
+                $clean = preg_replace('/[^\d.]/', '', $raw);
+            }
+            if ($clean === '' || !is_numeric($clean)) continue;
+            $num = (float)$clean;
+            if ($num < 0.01) continue;
+            if ($isNeg) {
+                $negCount++;
+                $negSum += $num;
+            } else {
+                $posCount++;
+                $posSum += $num;
+            }
+        }
+    }
+
+    // 1. Detect update type
+    $type = 'rent';
+    $allMeta = $headerText . ' ' . $ctxText;
+    if (preg_match('/(elec|kwh|kilowatt|kuryente)/i', $allMeta)) {
+        $type = 'electricity';
+    } elseif (preg_match('/(water|cubic|tubig)/i', $allMeta)) {
+        $type = 'water';
+    } elseif (preg_match('/(daily|rent|rentbal|runningbal|started)/i', $allMeta)) {
+        $type = 'rent';
+    }
+
+    // 2. Balance sign mode: System DB follows Excel convention (+ = Owed Debt, - / () = Overpayment, 0 = Settled),
+    // so both client Excel files and exported templates keep their signs directly unless 'invert' is chosen.
+    $sign = 'accounting';
+
+    return ['type' => $type, 'sign' => $sign];
+}
+
+$detectedMeta = detectBulkFileMeta($fileData, $fileName, $activeSheetTitle);
+$wasAutoType = ($requestedUpdateType === 'auto');
+$wasAutoSign = ($requestedSignMode === 'auto');
+$updateType = $wasAutoType ? $detectedMeta['type'] : $requestedUpdateType;
+$signMode   = $wasAutoSign ? $detectedMeta['sign'] : $requestedSignMode;
+
+// Keep Excel signs directly (+ = debt, (adv)/- = overpayment); only invert when legacy 'invert'/'ledger' mode is explicitly chosen
+$convertBalanceSign = function(string $amtStr) use ($signMode): string {
+    $num = (float)$amtStr;
+    if ($signMode === 'invert' || $signMode === 'ledger') {
+        $num = -$num;
+    }
+    if (abs($num) < 0.005) $num = 0.0;
+    return number_format($num, 2, '.', '');
+};
+
+$tableName = $conn->real_escape_string($branch);
+$hasIsActiveCol = hasTenantIsActiveColumn($conn, $tableName);
+if (!$dryRun && $archiveMissing && $updateType === 'rent') {
+    $hasIsActiveCol = ensureTenantIsActiveColumn($conn, $tableName);
+}
+
+$idIsAutoIncrement = false;
+$nextManualId = 1;
+if ($colRes = $conn->query("SHOW COLUMNS FROM `$tableName` LIKE 'id'")) {
+    if ($colRow = $colRes->fetch_assoc()) {
+        if (stripos((string)($colRow['Extra'] ?? ''), 'auto_increment') !== false) {
+            $idIsAutoIncrement = true;
+        }
+    }
+    $colRes->free();
+}
+if (!$idIsAutoIncrement) {
+    if ($maxRes = $conn->query("SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM `$tableName`")) {
+        if ($maxRow = $maxRes->fetch_assoc()) {
+            $nextManualId = max(1, (int)$maxRow['next_id']);
+        }
+        $maxRes->free();
+    }
+}
+
+$lineNumber = 0;
+$updated = 0;
+$inserted = 0;
+$skipped = 0;
+$noChangeCount = 0;
+$archivedCount = 0;
+$categorySkippedCount = 0;
+$errors = [];
+
+$previewUpdates = [];
+$previewInserts = [];
+$previewMissing = [];
+
+$headerChecked = false;
+$headerColMap = [
+    'spacecode' => null,
+    'name' => null,
+    'tenantcode' => null,
+    'daily' => null,
+    'arrear' => null,
+    'balance' => null,
+    'total' => null,
+    'started_date' => null
+];
+$processedTenants = [];
+
+$userEmail = $_SESSION['email'] ?? $_SESSION['username'] ?? 'admin';
+$userName = trim(($_SESSION['fname'] ?? '') . ' ' . ($_SESSION['lname'] ?? '')) ?: ($_SESSION['username'] ?? 'Admin');
+
 foreach ($fileData as $line) {
     $lineNumber++;
-    
-    // Skip empty lines or lines with only whitespace
+
     if (empty(array_filter($line, function($field) { return trim((string)$field) !== ''; }))) {
         continue;
     }
-    
-    // Check for header lines on first non-empty row
+
+    // Detect header row (require at least 2 recognized column headers so banner rows like ["", "SPACE CODE"] don't prematurely stop detection)
     if (!$headerChecked) {
-        $headerChecked = true;
-        $isHeader = false;
+        $matchedCols = 0;
         $tempMap = [
             'spacecode' => null,
             'name' => null,
+            'tenantcode' => null,
+            'daily' => null,
             'arrear' => null,
             'balance' => null,
-            'total' => null
+            'total' => null,
+            'started_date' => null
         ];
-        
+
         foreach ($line as $colIdx => $colVal) {
             $cleanedHeader = strtolower(trim((string)$colVal));
             $simpleHeader = preg_replace('/[^a-z0-9]/', '', $cleanedHeader);
-            
+            if ($simpleHeader === '') continue;
+
             if ($tempMap['spacecode'] === null && (strpos($simpleHeader, 'scode') !== false || strpos($simpleHeader, 'spacecode') !== false || strpos($simpleHeader, 'space') !== false || strpos($simpleHeader, 'stall') !== false)) {
                 $tempMap['spacecode'] = $colIdx;
-                $isHeader = true;
+                $matchedCols++;
+            } elseif ($tempMap['tenantcode'] === null && (strpos($simpleHeader, 'tenantcode') !== false || strpos($simpleHeader, 'tcode') !== false)) {
+                $tempMap['tenantcode'] = $colIdx;
+                $matchedCols++;
+            } elseif ($tempMap['daily'] === null && (strpos($simpleHeader, 'daily') !== false || strpos($simpleHeader, 'dailyrent') !== false)) {
+                $tempMap['daily'] = $colIdx;
+                $matchedCols++;
+            } elseif ($tempMap['started_date'] === null && (strpos($simpleHeader, 'starteddate') !== false || strpos($simpleHeader, 'startdate') !== false || $simpleHeader === 'started')) {
+                $tempMap['started_date'] = $colIdx;
+                $matchedCols++;
             } elseif ($tempMap['total'] === null && (strpos($simpleHeader, 'total') !== false || strpos($simpleHeader, 'outstanding') !== false)) {
                 $tempMap['total'] = $colIdx;
-                $isHeader = true;
-            } elseif ($tempMap['arrear'] === null && (strpos($simpleHeader, 'arrear') !== false || strpos($simpleHeader, 'arrears') !== false)) {
+                $matchedCols++;
+            } elseif ($tempMap['arrear'] === null && (strpos($simpleHeader, 'arrear') !== false || strpos($simpleHeader, 'runningbal') !== false)) {
                 $tempMap['arrear'] = $colIdx;
-                $isHeader = true;
-            } elseif ($tempMap['balance'] === null && (strpos($simpleHeader, 'balance') !== false || strpos($simpleHeader, 'bal') !== false || strpos($simpleHeader, 'bill') !== false || strpos($simpleHeader, 'current') !== false || strpos($simpleHeader, 'reading') !== false || strpos($simpleHeader, 'kwh') !== false || strpos($simpleHeader, 'cum') !== false)) {
+                $matchedCols++;
+            } elseif ($tempMap['balance'] === null && (strpos($simpleHeader, 'rentbal') !== false || strpos($simpleHeader, 'balance') !== false || strpos($simpleHeader, 'bal') !== false || strpos($simpleHeader, 'bill') !== false || strpos($simpleHeader, 'current') !== false || strpos($simpleHeader, 'reading') !== false || strpos($simpleHeader, 'kwh') !== false || strpos($simpleHeader, 'cum') !== false)) {
                 $tempMap['balance'] = $colIdx;
-                $isHeader = true;
+                $matchedCols++;
             } elseif ($tempMap['name'] === null && (strpos($simpleHeader, 'sname') !== false || strpos($simpleHeader, 'tenant') !== false || strpos($simpleHeader, 'name') !== false || strpos($simpleHeader, 'store') !== false)) {
                 $tempMap['name'] = $colIdx;
-                $isHeader = true;
-            } elseif (strpos($simpleHeader, 'daily') !== false || strpos($simpleHeader, 'starteddate') !== false) {
-                $isHeader = true;
+                $matchedCols++;
             }
         }
-        
-        if ($isHeader) {
+
+        if ($matchedCols >= 2) {
+            $headerChecked = true;
             $headerColMap = $tempMap;
-            continue; // Skip the header line
+            continue;
+        }
+        // Single-keyword banner row (e.g. ["", "SPACE CODE", "", ""]) before row 2 header
+        if ($matchedCols === 1) {
+            continue;
         }
     }
 
-    $tableName = $conn->real_escape_string($branch);
-    $userEmail = $_SESSION['email'] ?? $_SESSION['username'] ?? 'admin';
-    $userName = trim(($_SESSION['fname'] ?? '') . ' ' . ($_SESSION['lname'] ?? '')) ?: ($_SESSION['username'] ?? 'Admin');
-
     // -------------------------------------------------------------
-    // ELECTRICITY BULK UPDATE
-    // Standard Format: Col 1: scode, Col 2: sname, Col 3: arrears, Col 4: balance, Col 5: total outstanding
+    // ELECTRICITY OR WATER BULK UPDATE
     // -------------------------------------------------------------
-    if ($updateType === 'electricity') {
+    if ($updateType === 'electricity' || $updateType === 'water') {
         if (count($line) < 2) {
-            $errors[] = "Line $lineNumber: Insufficient columns for electricity update (minimum 2 required: Space Code, Arrear/Balance)";
+            $errors[] = "Line $lineNumber: Insufficient columns for $updateType update";
             $skipped++;
             continue;
         }
 
         $spacecode = '';
-        $elecarrear = '0';
-        $elecbal = '0';
+        $arrRaw = '0';
+        $balRaw = '0';
+        $rowName = '';
 
-        // 1. Check if header mapping exists
         if ($headerColMap['spacecode'] !== null && isset($line[$headerColMap['spacecode']])) {
-            $spacecode = trim(str_replace(['"', "'"], '', (string)$line[$headerColMap['spacecode']]));
+            $spacecode = trim(str_replace('"', '', (string)$line[$headerColMap['spacecode']]));
+            if ($headerColMap['name'] !== null && isset($line[$headerColMap['name']])) {
+                $rowName = trim(str_replace('"', '', (string)$line[$headerColMap['name']]));
+            }
             if ($headerColMap['arrear'] !== null && isset($line[$headerColMap['arrear']])) {
-                $elecarrear = trim(str_replace(['"', "'"], '', (string)$line[$headerColMap['arrear']]));
+                $arrRaw = trim(str_replace('"', '', (string)$line[$headerColMap['arrear']]));
             }
             if ($headerColMap['balance'] !== null && isset($line[$headerColMap['balance']])) {
-                $elecbal = trim(str_replace(['"', "'"], '', (string)$line[$headerColMap['balance']]));
+                $balRaw = trim(str_replace('"', '', (string)$line[$headerColMap['balance']]));
             }
-        }
-        // 2. Positional Mapping
-        else {
+        } else {
             $colCount = count($line);
             if ($colCount >= 4) {
-                // User Format: [0] scode, [1] sname, [2] arrears, [3] balance, [4] total
-                $spacecode  = trim(str_replace(['"', "'"], '', (string)$line[0]));
-                $elecarrear = trim(str_replace(['"', "'"], '', (string)$line[2]));
-                $elecbal    = trim(str_replace(['"', "'"], '', (string)$line[3]));
+                $spacecode = trim(str_replace('"', '', (string)$line[0]));
+                $rowName   = trim(str_replace('"', '', (string)$line[1]));
+                $arrRaw    = trim(str_replace('"', '', (string)$line[2]));
+                $balRaw    = trim(str_replace('"', '', (string)$line[3]));
             } elseif ($colCount === 3) {
-                // 3 Columns: [0] scode, [1] arrears, [2] balance
-                $spacecode  = trim(str_replace(['"', "'"], '', (string)$line[0]));
-                $elecarrear = trim(str_replace(['"', "'"], '', (string)$line[1]));
-                $elecbal    = trim(str_replace(['"', "'"], '', (string)$line[2]));
+                $spacecode = trim(str_replace('"', '', (string)$line[0]));
+                $arrRaw    = trim(str_replace('"', '', (string)$line[1]));
+                $balRaw    = trim(str_replace('"', '', (string)$line[2]));
             } else {
-                // 2 Columns: [0] scode, [1] arrears
-                $spacecode  = trim(str_replace(['"', "'"], '', (string)$line[0]));
-                $elecarrear = trim(str_replace(['"', "'"], '', (string)$line[1]));
-                $elecbal    = '0';
+                $spacecode = trim(str_replace('"', '', (string)$line[0]));
+                $arrRaw    = trim(str_replace('"', '', (string)$line[1]));
+                $balRaw    = '0';
             }
-        }
-
-        if (empty($spacecode)) {
-            $errors[] = "Line $lineNumber: Space Code is required.";
-            $skipped++;
-            continue;
         }
 
         $spacecode = trim(preg_replace('/\s+/', ' ', $spacecode));
+        if ($spacecode === '') {
+            if (preg_match('/^(total|grand\s*total|sub\s*total|remarks|category|note)/i', $rowName) || ($rowName !== '' && $arrRaw === '0' && $balRaw === '0')) {
+                $categorySkippedCount++;
+            } else {
+                $errors[] = "Line $lineNumber: Space Code is required.";
+                $skipped++;
+            }
+            continue;
+        }
+
         $tenantKey = strtolower($spacecode);
         if (isset($processedTenants[$tenantKey])) {
-            $errors[] = "Line $lineNumber: Duplicate space code entry '$spacecode' in batch (already processed at line " . $processedTenants[$tenantKey] . "). Skipping duplicate.";
+            $errors[] = "Line $lineNumber: Duplicate space code entry '$spacecode' (already at line " . $processedTenants[$tenantKey] . "). Skipping.";
             $skipped++;
             continue;
         }
         $processedTenants[$tenantKey] = $lineNumber;
 
-        $elecbal = $cleanAmount($elecbal);
-        $elecarrear = $cleanAmount($elecarrear);
+        $newBal = $convertBalanceSign($cleanAmount($balRaw));
+        $newArr = $convertBalanceSign($cleanAmount($arrRaw));
 
-        $checkQuery = "SELECT id, tenantname, spacecode, elecbal, elecarrear FROM $tableName WHERE spacecode = ?";
-        $checkStmt = $conn->prepare($checkQuery);
-        $checkStmt->bind_param("s", $spacecode);
-        $checkStmt->execute();
-        $res = $checkStmt->get_result();
-        $existingTenant = $res->fetch_assoc();
-        $checkStmt->close();
-
-        if ($existingTenant) {
-            $updateQuery = "UPDATE $tableName SET elecbal = ?, elecarrear = ? WHERE id = ?";
-            $updateStmt = $conn->prepare($updateQuery);
-            $updateStmt->bind_param("ssi", $elecbal, $elecarrear, $existingTenant['id']);
-            if ($updateStmt->execute()) {
-                $updated++;
-                if (function_exists('logTenantHistory')) {
-                    $newTenantData = $existingTenant;
-                    $newTenantData['elecbal'] = $elecbal;
-                    $newTenantData['elecarrear'] = $elecarrear;
-                    $changes = "Updated Electricity: Bal=$elecbal, Arrear=$elecarrear";
-                    logTenantHistory($conn, 'bulk_updated_elec', $newTenantData, $userEmail, $userName, $branch, $changes);
-                }
-            } else {
-                $errors[] = "Line $lineNumber: Failed to update electricity for Space Code '$spacecode' - " . $conn->error;
-                $skipped++;
-            }
-            $updateStmt->close();
-        } else {
+        $existingTenant = findTenantBySpaceCode($conn, $tableName, $spacecode);
+        if (!$existingTenant) {
             $errors[] = "Line $lineNumber: Space Code '$spacecode' not found in " . strtoupper($branch) . " branch.";
             $skipped++;
+            continue;
         }
+
+        $balCol = $updateType === 'electricity' ? 'elecbal' : 'waterbal';
+        $arrCol = $updateType === 'electricity' ? 'elecarrear' : 'waterarrear';
+        $oldBal = number_format((float)($existingTenant[$balCol] ?? 0), 2, '.', '');
+        $oldArr = number_format((float)($existingTenant[$arrCol] ?? 0), 2, '.', '');
+
+        $changed = (abs((float)$newBal - (float)$oldBal) > 0.001) || (abs((float)$newArr - (float)$oldArr) > 0.001);
+        if (!$changed) {
+            $noChangeCount++;
+            $skipped++;
+            continue;
+        }
+
+        if ($dryRun) {
+            $updated++;
+            $previewUpdates[] = [
+                'spacecode' => $existingTenant['spacecode'],
+                'tenantname' => $existingTenant['tenantname'] ?? '',
+                'changes' => [
+                    ['field' => ucfirst($updateType) . ' Balance', 'old' => $oldBal, 'new' => $newBal],
+                    ['field' => ucfirst($updateType) . ' Arrear', 'old' => $oldArr, 'new' => $newArr],
+                ],
+            ];
+            continue;
+        }
+
+        $updateQuery = "UPDATE `$tableName` SET `$balCol` = ?, `$arrCol` = ? WHERE spacecode = ? LIMIT 1";
+        $updateStmt = $conn->prepare($updateQuery);
+        $updateStmt->bind_param("sss", $newBal, $newArr, $existingTenant['spacecode']);
+        if ($updateStmt->execute()) {
+            $updated++;
+            if (function_exists('logTenantHistory')) {
+                $newTenantData = $existingTenant;
+                $newTenantData[$balCol] = $newBal;
+                $newTenantData[$arrCol] = $newArr;
+                $histType = $updateType === 'electricity' ? 'bulk_updated_elec' : 'bulk_updated_water';
+                $changes = "Updated " . ucfirst($updateType) . ": Bal=$newBal, Arrear=$newArr";
+                logTenantHistory($conn, $histType, $newTenantData, $userEmail, $userName, $branch, $changes);
+            }
+        } else {
+            $errors[] = "Line $lineNumber: Failed to update $updateType for Space Code '$spacecode' - " . $conn->error;
+            $skipped++;
+        }
+        $updateStmt->close();
         continue;
     }
 
     // -------------------------------------------------------------
-    // WATER BULK UPDATE
-    // Standard Format: Col 1: scode, Col 2: sname, Col 3: arrears, Col 4: balance, Col 5: total outstanding
+    // RENT / MASTER TENANT BULK UPDATE
     // -------------------------------------------------------------
-    if ($updateType === 'water') {
-        if (count($line) < 2) {
-            $errors[] = "Line $lineNumber: Insufficient columns for water update (minimum 2 required: Space Code, Arrear/Balance)";
+    if ($headerColMap['spacecode'] !== null) {
+        $tenantname   = ($headerColMap['name'] !== null && isset($line[$headerColMap['name']])) ? trim(str_replace('"', '', (string)$line[$headerColMap['name']])) : '';
+        $tenantcode   = ($headerColMap['tenantcode'] !== null && isset($line[$headerColMap['tenantcode']])) ? trim(str_replace('"', '', (string)$line[$headerColMap['tenantcode']])) : '';
+        $spacecode    = trim(str_replace('"', '', (string)($line[$headerColMap['spacecode']] ?? '')));
+        $daily        = ($headerColMap['daily'] !== null && isset($line[$headerColMap['daily']])) ? trim(str_replace('"', '', (string)$line[$headerColMap['daily']])) : '';
+        $rentbal      = ($headerColMap['balance'] !== null && isset($line[$headerColMap['balance']])) ? trim(str_replace('"', '', (string)$line[$headerColMap['balance']])) : '';
+        $runningbal   = ($headerColMap['arrear'] !== null && isset($line[$headerColMap['arrear']])) ? trim(str_replace('"', '', (string)$line[$headerColMap['arrear']])) : '';
+        $started_date = ($headerColMap['started_date'] !== null && isset($line[$headerColMap['started_date']])) ? trim(str_replace('"', '', (string)$line[$headerColMap['started_date']])) : '';
+    } else {
+        if (count($line) < 6) {
+            // Check if category banner with fewer columns
+            $firstCell = trim((string)($line[0] ?? ''));
+            if ($firstCell !== '' && count(array_filter($line, fn($v) => trim((string)$v) !== '')) === 1) {
+                $categorySkippedCount++;
+                continue;
+            }
+            $errors[] = "Line $lineNumber: Insufficient columns (minimum 6 required, found " . count($line) . ")";
             $skipped++;
             continue;
         }
+        $tenantname   = trim(str_replace('"', '', (string)($line[0] ?? '')));
+        $tenantcode   = trim(str_replace('"', '', (string)($line[1] ?? '')));
+        $spacecode    = trim(str_replace('"', '', (string)($line[2] ?? '')));
+        $daily        = trim(str_replace('"', '', (string)($line[3] ?? '')));
+        $rentbal      = trim(str_replace('"', '', (string)($line[4] ?? '')));
+        $runningbal   = trim(str_replace('"', '', (string)($line[5] ?? '')));
+        $started_date = trim(str_replace('"', '', (string)($line[6] ?? '')));
 
-        $spacecode = '';
-        $waterarrear = '0';
-        $waterbal = '0';
-
-        // 1. Check if header mapping exists
-        if ($headerColMap['spacecode'] !== null && isset($line[$headerColMap['spacecode']])) {
-            $spacecode = trim(str_replace(['"', "'"], '', (string)$line[$headerColMap['spacecode']]));
-            if ($headerColMap['arrear'] !== null && isset($line[$headerColMap['arrear']])) {
-                $waterarrear = trim(str_replace(['"', "'"], '', (string)$line[$headerColMap['arrear']]));
-            }
-            if ($headerColMap['balance'] !== null && isset($line[$headerColMap['balance']])) {
-                $waterbal = trim(str_replace(['"', "'"], '', (string)$line[$headerColMap['balance']]));
-            }
+        if ($tenantname !== '' && ctype_digit($tenantname) && count($line) >= 7) {
+            $started_date = $runningbal;
+            $runningbal = $rentbal;
+            $rentbal = $daily;
+            $daily = $spacecode;
+            $spacecode = $tenantcode;
+            $tenantcode = $tenantname;
+            $tenantname = isset($line[7]) ? trim(str_replace('"', '', (string)$line[7])) : '';
         }
-        // 2. Positional Mapping
-        else {
-            $colCount = count($line);
-            if ($colCount >= 4) {
-                // User Format: [0] scode, [1] sname, [2] arrears, [3] balance, [4] total
-                $spacecode   = trim(str_replace(['"', "'"], '', (string)$line[0]));
-                $waterarrear = trim(str_replace(['"', "'"], '', (string)$line[2]));
-                $waterbal    = trim(str_replace(['"', "'"], '', (string)$line[3]));
-            } elseif ($colCount === 3) {
-                // 3 Columns: [0] scode, [1] arrears, [2] balance
-                $spacecode   = trim(str_replace(['"', "'"], '', (string)$line[0]));
-                $waterarrear = trim(str_replace(['"', "'"], '', (string)$line[1]));
-                $waterbal    = trim(str_replace(['"', "'"], '', (string)$line[2]));
-            } else {
-                // 2 Columns: [0] scode, [1] arrears
-                $spacecode   = trim(str_replace(['"', "'"], '', (string)$line[0]));
-                $waterarrear = trim(str_replace(['"', "'"], '', (string)$line[1]));
-                $waterbal    = '0';
-            }
-        }
+    }
 
-        if (empty($spacecode)) {
-            $errors[] = "Line $lineNumber: Space Code is required.";
-            $skipped++;
-            continue;
-        }
+    $tenantname = preg_replace('/\s+/', ' ', trim($tenantname));
+    $spacecode = trim(preg_replace('/\s+/', ' ', $spacecode));
 
-        $spacecode = trim(preg_replace('/\s+/', ' ', $spacecode));
-        $tenantKey = strtolower($spacecode);
-        if (isset($processedTenants[$tenantKey])) {
-            $errors[] = "Line $lineNumber: Duplicate space code entry '$spacecode' in batch (already processed at line " . $processedTenants[$tenantKey] . "). Skipping duplicate.";
-            $skipped++;
-            continue;
-        }
-        $processedTenants[$tenantKey] = $lineNumber;
-
-        $waterbal = $cleanAmount($waterbal);
-        $waterarrear = $cleanAmount($waterarrear);
-
-        $checkQuery = "SELECT id, tenantname, spacecode, waterbal, waterarrear FROM $tableName WHERE spacecode = ?";
-        $checkStmt = $conn->prepare($checkQuery);
-        $checkStmt->bind_param("s", $spacecode);
-        $checkStmt->execute();
-        $res = $checkStmt->get_result();
-        $existingTenant = $res->fetch_assoc();
-        $checkStmt->close();
-
-        if ($existingTenant) {
-            $updateQuery = "UPDATE $tableName SET waterbal = ?, waterarrear = ? WHERE id = ?";
-            $updateStmt = $conn->prepare($updateQuery);
-            $updateStmt->bind_param("ssi", $waterbal, $waterarrear, $existingTenant['id']);
-            if ($updateStmt->execute()) {
-                $updated++;
-                if (function_exists('logTenantHistory')) {
-                    $newTenantData = $existingTenant;
-                    $newTenantData['waterbal'] = $waterbal;
-                    $newTenantData['waterarrear'] = $waterarrear;
-                    $changes = "Updated Water: Bal=$waterbal, Arrear=$waterarrear";
-                    logTenantHistory($conn, 'bulk_updated_water', $newTenantData, $userEmail, $userName, $branch, $changes);
-                }
-            } else {
-                $errors[] = "Line $lineNumber: Failed to update water for Space Code '$spacecode' - " . $conn->error;
-                $skipped++;
-            }
-            $updateStmt->close();
-        } else {
-            $errors[] = "Line $lineNumber: Space Code '$spacecode' not found in " . strtoupper($branch) . " branch.";
-            $skipped++;
-        }
+    $hasAnyData = ($tenantname !== '' || $tenantcode !== '' || $spacecode !== '' || $daily !== '' || $rentbal !== '' || $runningbal !== '');
+    if (!$hasAnyData) {
         continue;
     }
 
-    // -------------------------------------------------------------
-    // RENT / MASTER TENANT BULK UPDATE (Default)
-    // -------------------------------------------------------------
-    // Validate minimum columns (at least 6 required: tenantname, tenantcode, spacecode, daily, rentbal, runningbal)
-    if (count($line) < 6) {
-        $errors[] = "Line $lineNumber: Insufficient columns (minimum 6 required, found " . count($line) . ")";
+    // Silently skip category headers, TOTAL, REMARKS, or zero/empty spacer rows when Space Code is empty
+    if ($spacecode === '') {
+        $hasNonZeroAmount = (abs((float)$cleanAmount($daily)) > 0.004)
+            || (abs((float)$cleanAmount($rentbal)) > 0.004)
+            || (abs((float)$cleanAmount($runningbal)) > 0.004);
+        if (preg_match('/^(total|grand\s*total|sub\s*total|remarks|category|note)/i', $tenantname) || !$hasNonZeroAmount) {
+            $categorySkippedCount++;
+            continue;
+        }
+        $linePreview = implode(',', array_slice($line, 0, min(7, count($line))));
+        $errors[] = "Line $lineNumber: Space code is required (cannot be empty). Line preview: '$linePreview'";
         $skipped++;
         continue;
     }
-    
-    // Extract data from line and clean quotes
-    $tenantname = trim(str_replace(['"', '"'], '', $line[0] ?? ''));
-    $tenantcode = trim(str_replace(['"', '"'], '', $line[1] ?? ''));
-    $spacecode = trim(str_replace(['"', '"'], '', $line[2] ?? ''));
-    $daily = trim(str_replace(['"', '"'], '', $line[3] ?? ''));
-    $rentbal = trim(str_replace(['"', '"'], '', $line[4] ?? ''));
-    $runningbal = trim(str_replace(['"', '"'], '', $line[5] ?? ''));
-    $started_date = trim(str_replace(['"', '"'], '', $line[6] ?? ''));
-    
-    // Handle cases where columns might be shifted
-    // Check if tenantname looks like a number (which would indicate column shift)
-    if ((is_numeric($tenantname) || (is_numeric(substr($tenantname, 0, 1)) && !empty($tenantname))) && !empty($tenantname)) {
-        // Likely column shift, try to realign
-        // Move all values one position to the right
-        $started_date = $runningbal;
-        $runningbal = $rentbal;
-        $rentbal = $daily;
-        $daily = $spacecode;
-        $spacecode = $tenantcode;
-        $tenantcode = $tenantname;
-        $tenantname = ''; // This would be the actual tenant name which is missing
-        
-        // Try to get tenant name from the next available column if it exists
-        if (isset($line[7])) {
-            $tenantname = trim(str_replace(['"', '"'], '', $line[7] ?? ''));
-        }
-    }
-    
-    // Handle completely empty lines that might have commas (like ',,')
-    $nonEmptyFields = array_filter($line, function($field) { return trim($field) !== ''; });
-    if (empty($nonEmptyFields)) {
-        // Completely empty line with just commas, skip it
-        continue;
-    }
-    
-    // Normalize tenant name by removing extra spaces and standardizing format
-    $tenantname = preg_replace('/\s+/', ' ', trim($tenantname)); // Replace multiple spaces with single space
-    
-    // Check if this is essentially an empty row (all important fields are empty)
-    $hasAnyData = !empty($tenantname) || !empty($tenantcode) || !empty($spacecode) || !empty($daily) || !empty($rentbal) || !empty($runningbal);
-    
-    if (!$hasAnyData) {
-        // Skip completely empty rows silently
-        continue;
-    }
-    
-    // Validate required field - space code is now the primary required field
-    if (empty($spacecode)) {
-        // Check if this row has numeric data but missing space code - likely a data-only row
-        $hasNumericData = !empty($daily) || !empty($rentbal) || !empty($runningbal);
-        
-        if ($hasNumericData) {
-            // This appears to be a row with financial data but no space code
-            // Provide detailed information and suggest it might be a subtotal or summary row
-            $linePreview = implode(',', array_slice($line, 0, min(7, count($line))));
-            $errors[] = "Line $lineNumber: Space code is required (3rd column cannot be empty). This appears to be a data row with values but no space code - it might be a subtotal/summary row that should be removed from the Excel file. Line preview: '$linePreview'";
-            $skipped++;
-            continue;
-        } else {
-            // Provide more detailed information about the line
-            $linePreview = implode(',', array_slice($line, 0, min(7, count($line)))); // Show first 7 columns or fewer if not available
-            $errors[] = "Line $lineNumber: Space code is required (3rd column cannot be empty). Line preview: '$linePreview'";
-            $skipped++;
-            continue;
-        }
-    }
-    
-    // Check for duplicate processing - if we've already processed this tenant in this batch
+
     $tenantKey = strtolower($spacecode);
     if (isset($processedTenants[$tenantKey])) {
         $errors[] = "Line $lineNumber: Duplicate space code entry '$spacecode' (already processed at line " . $processedTenants[$tenantKey] . "). Skipping duplicate.";
@@ -546,239 +582,201 @@ foreach ($fileData as $line) {
         continue;
     }
     $processedTenants[$tenantKey] = $lineNumber;
-    
-    // Clean numeric values by removing commas and other formatting characters
-    // But treat spacecode as a string to preserve formatting (no numeric cleaning)
-    if (!empty($daily)) {
-        // Handle scientific notation and clean formatting
-        $daily = trim($daily);
-        if (is_numeric($daily)) {
-            $daily = number_format((float)$daily, 2, '.', '');
-        } else {
-            $daily = preg_replace('/[^\d.-]/', '', $daily);
-        }
+
+    if ($daily !== '') {
+        $daily = $cleanAmount($daily);
     }
-    if (!empty($rentbal)) {
-        // Handle scientific notation and clean formatting
-        $rentbal = trim($rentbal);
-        if (is_numeric($rentbal)) {
-            $rentbal = number_format((float)$rentbal, 2, '.', '');
-        } else {
-            $rentbal = preg_replace('/[^\d.-]/', '', $rentbal);
-        }
+    if ($rentbal !== '') {
+        $rentbal = $convertBalanceSign($cleanAmount($rentbal));
     }
-    if (!empty($runningbal)) {
-        // Handle scientific notation and clean formatting
-        $runningbal = trim($runningbal);
-        if (is_numeric($runningbal)) {
-            $runningbal = number_format((float)$runningbal, 2, '.', '');
-        } else {
-            $runningbal = preg_replace('/[^\d.-]/', '', $runningbal);
-        }
+    if ($runningbal !== '') {
+        $runningbal = $convertBalanceSign($cleanAmount($runningbal));
     }
-    // Spacecode should remain as-is to preserve formatting like "1.00E+16"
-    // Only normalize whitespace
-    if (!empty($spacecode)) {
-        $spacecode = trim(preg_replace('/\s+/', ' ', $spacecode)); // Normalize space code whitespace only
+
+    if ($daily !== '' && filter_var($daily, FILTER_VALIDATE_FLOAT) === false && !is_numeric($daily)) {
+        $errors[] = "Line $lineNumber: Daily rent must be numeric (value: '$daily')";
+        $skipped++;
+        continue;
     }
-    
-    // Validate numeric fields - but allow empty values
-    // Only validate if the field is not empty
-    if (!empty($daily)) {
-        // Try to convert scientific notation or other formats
-        $dailyTest = filter_var($daily, FILTER_VALIDATE_FLOAT);
-        if ($dailyTest === false && !is_numeric($daily)) {
-            $errors[] = "Line $lineNumber: Daily rent must be numeric (value: '$daily')";
-            $skipped++;
-            continue;
-        }
+    if ($rentbal !== '' && filter_var($rentbal, FILTER_VALIDATE_FLOAT) === false && !is_numeric($rentbal)) {
+        $errors[] = "Line $lineNumber: Rent balance must be numeric (value: '$rentbal')";
+        $skipped++;
+        continue;
     }
-    
-    if (!empty($rentbal)) {
-        // Try to convert scientific notation or other formats
-        $rentbalTest = filter_var($rentbal, FILTER_VALIDATE_FLOAT);
-        if ($rentbalTest === false && !is_numeric($rentbal)) {
-            $errors[] = "Line $lineNumber: Rent balance must be numeric (value: '$rentbal')";
-            $skipped++;
-            continue;
-        }
+    if ($runningbal !== '' && filter_var($runningbal, FILTER_VALIDATE_FLOAT) === false && !is_numeric($runningbal)) {
+        $errors[] = "Line $lineNumber: Arrear balance must be numeric (value: '$runningbal')";
+        $skipped++;
+        continue;
     }
-    
-    if (!empty($runningbal)) {
-        // Try to convert scientific notation or other formats
-        $runningbalTest = filter_var($runningbal, FILTER_VALIDATE_FLOAT);
-        if ($runningbalTest === false && !is_numeric($runningbal)) {
-            $errors[] = "Line $lineNumber: Arrear balance must be numeric (value: '$runningbal')";
-            $skipped++;
-            continue;
-        }
-    }
-    
-    // Validate date format if provided with more flexible parsing
-    if (!empty($started_date)) {
-        // Try multiple date formats
+
+    if ($started_date !== '') {
         $dateFormats = ['Y-m-d', 'm/d/Y', 'd/m/Y', 'Y/m/d'];
-        $date = null;
-        
+        $parsedDate = null;
         foreach ($dateFormats as $format) {
-            $date = DateTime::createFromFormat($format, $started_date);
-            if ($date && $date->format($format) === $started_date) {
-                // Valid date found, convert to standard format
-                $started_date = $date->format('Y-m-d');
+            $dt = DateTime::createFromFormat($format, $started_date);
+            if ($dt && $dt->format($format) === $started_date) {
+                $started_date = $dt->format('Y-m-d');
+                $parsedDate = $dt;
                 break;
             }
-            $date = null;
         }
-        
-        // If no valid date format found, check if it's a numeric value (which might be a balance)
-        if (!$date && is_numeric($started_date)) {
-            // This is likely a balance value, not a date
-            // Move it to the appropriate balance field and clear the date
-            if (empty($runningbal)) {
-                $runningbal = $started_date;
-            } else if (empty($rentbal)) {
-                $rentbal = $started_date;
-            }
-            $started_date = '';
-        } else if (!$date) {
+        if (!$parsedDate) {
             $errors[] = "Line $lineNumber: Invalid date format (value: '$started_date'). Use YYYY-MM-DD format.";
             $skipped++;
             continue;
         }
     }
-    
-    // Check if tenant exists by spacecode - this is now the only matching method
-    $spacecode_escaped = $conn->real_escape_string($spacecode);
-    
-    $existingTenant = null;
-    $matchedBy = 'spacecode'; // Always match by spacecode
-    
-    // Find by spacecode - this is the primary and only matching method
-    $checkQuery = "SELECT * FROM $tableName WHERE spacecode = ?";
-    $checkStmt = $conn->prepare($checkQuery);
-    $checkStmt->bind_param("s", $spacecode_escaped);
-    $checkStmt->execute();
-    $result = $checkStmt->get_result();
-    $existingTenant = $result->fetch_assoc();
-    $checkStmt->close();
-    
+
+    $existingTenant = findTenantBySpaceCode($conn, $tableName, $spacecode);
+
     if ($existingTenant) {
-        // Tenant exists - update only changed fields
         $updateFields = [];
         $updateValues = [];
         $updateTypes = "";
-        
-        // Only update tenant name if provided (even if empty, as per new requirement)
-        // But only add to update if there's actually a difference
-        if ($tenantname !== $existingTenant['tenantname']) {
+        $changedSummary = [];
+        $diffList = [];
+
+        if ($tenantname !== '' && $tenantname !== $existingTenant['tenantname']) {
             $updateFields[] = "tenantname = ?";
             $updateValues[] = $tenantname;
             $updateTypes .= "s";
+            $changedSummary[] = "Name: {$existingTenant['tenantname']} -> $tenantname";
+            $diffList[] = ['field' => 'Tenant Name', 'old' => (string)$existingTenant['tenantname'], 'new' => $tenantname];
         }
-        
-        // Only update tenant code if provided and different
-        if (!empty($tenantcode) && $tenantcode !== $existingTenant['tenantcode']) {
+        if ($tenantcode !== '' && $tenantcode !== $existingTenant['tenantcode']) {
             $updateFields[] = "tenantcode = ?";
             $updateValues[] = $tenantcode;
             $updateTypes .= "s";
+            $changedSummary[] = "Code: {$existingTenant['tenantcode']} -> $tenantcode";
+            $diffList[] = ['field' => 'Tenant Code', 'old' => (string)$existingTenant['tenantcode'], 'new' => $tenantcode];
         }
-        
-        // Update numeric fields only if provided (including zero values)
-        // Columns 4, 5, 6 (Daily Rent, Rent Balance, Arrear Balance)
         if ($daily !== '') {
-            // Convert both values to float for proper comparison
-            $dailyValue = is_numeric($daily) ? (float)$daily : 0;
-            $existingDaily = is_numeric($existingTenant['daily']) ? (float)$existingTenant['daily'] : 0;
-            
-            // Compare with small tolerance for floating point precision
-            if (abs($dailyValue - $existingDaily) > 0.001) {
+            $dVal = (float)$daily;
+            $exD = is_numeric($existingTenant['daily']) ? (float)$existingTenant['daily'] : 0.0;
+            if (abs($dVal - $exD) > 0.001) {
                 $updateFields[] = "daily = ?";
                 $updateValues[] = $daily;
                 $updateTypes .= "s";
+                $changedSummary[] = "Daily: {$existingTenant['daily']} -> $daily";
+                $diffList[] = ['field' => 'Daily Rent', 'old' => number_format($exD, 2, '.', ''), 'new' => $daily];
             }
         }
-        
         if ($rentbal !== '') {
-            // Convert both values to float for proper comparison
-            $rentbalValue = is_numeric($rentbal) ? (float)$rentbal : 0;
-            $existingRentbal = is_numeric($existingTenant['rentbal']) ? (float)$existingTenant['rentbal'] : 0;
-            
-            // Compare with small tolerance for floating point precision
-            if (abs($rentbalValue - $existingRentbal) > 0.001) {
+            $rbVal = (float)$rentbal;
+            $exRb = is_numeric($existingTenant['rentbal']) ? (float)$existingTenant['rentbal'] : 0.0;
+            if (abs($rbVal - $exRb) > 0.001) {
                 $updateFields[] = "rentbal = ?";
                 $updateValues[] = $rentbal;
                 $updateTypes .= "s";
+                $changedSummary[] = "RentBal: {$existingTenant['rentbal']} -> $rentbal";
+                $diffList[] = ['field' => 'Rent Balance', 'old' => number_format($exRb, 2, '.', ''), 'new' => $rentbal];
             }
         }
-        
         if ($runningbal !== '') {
-            // Convert both values to float for proper comparison
-            $runningbalValue = is_numeric($runningbal) ? (float)$runningbal : 0;
-            $existingRunningbal = is_numeric($existingTenant['runningbal']) ? (float)$existingTenant['runningbal'] : 0;
-            
-            // Compare with small tolerance for floating point precision
-            if (abs($runningbalValue - $existingRunningbal) > 0.001) {
+            $runVal = (float)$runningbal;
+            $exRun = is_numeric($existingTenant['runningbal']) ? (float)$existingTenant['runningbal'] : 0.0;
+            if (abs($runVal - $exRun) > 0.001) {
                 $updateFields[] = "runningbal = ?";
                 $updateValues[] = $runningbal;
                 $updateTypes .= "s";
+                $changedSummary[] = "Arrear: {$existingTenant['runningbal']} -> $runningbal";
+                $diffList[] = ['field' => 'Rent Arrear', 'old' => number_format($exRun, 2, '.', ''), 'new' => $runningbal];
             }
         }
-        
-        // Only update started_date if provided and different
-        if (!empty($started_date) && $started_date !== $existingTenant['started_date']) {
+        if ($started_date !== '' && $started_date !== $existingTenant['started_date']) {
             $updateFields[] = "started_date = ?";
             $updateValues[] = $started_date;
             $updateTypes .= "s";
+            $changedSummary[] = "Started: {$existingTenant['started_date']} -> $started_date";
+            $diffList[] = ['field' => 'Started Date', 'old' => (string)($existingTenant['started_date'] ?? ''), 'new' => $started_date];
         }
-        
-        // Only update if there are changes
-        if (!empty($updateFields)) {
-            $updateQuery = "UPDATE $tableName SET " . implode(", ", $updateFields) . " WHERE id = ?";
-            $updateStmt = $conn->prepare($updateQuery);
-            
-            // Add id to values array for WHERE clause
-            $updateValues[] = $existingTenant['id'];
-            $updateTypes .= "i";
-            
-            $updateStmt->bind_param($updateTypes, ...$updateValues);
-            
-            if ($updateStmt->execute()) {
-                $updated++;
-                // Log successful update for debugging
-                error_log("Updated tenant at line $lineNumber - Space code: $spacecode, Fields updated: " . implode(', ', array_map(function($field) { return explode(' =', $field)[0]; }, $updateFields)));
-            } else {
-                $errors[] = "Line $lineNumber: Failed to update tenant - " . $conn->error;
-                $skipped++;
+        if ($hasIsActiveCol && isset($existingTenant['is_active']) && (int)$existingTenant['is_active'] === 0) {
+            $updateFields[] = "is_active = 1";
+            $changedSummary[] = "Status: Archived -> Active";
+            $diffList[] = ['field' => 'Status', 'old' => 'Archived', 'new' => 'Active'];
+        }
+
+        if (empty($updateFields)) {
+            $noChangeCount++;
+            $skipped++;
+            continue;
+        }
+
+        if ($dryRun) {
+            $updated++;
+            $previewUpdates[] = [
+                'spacecode' => $existingTenant['spacecode'],
+                'tenantname' => $tenantname !== '' ? $tenantname : ($existingTenant['tenantname'] ?? ''),
+                'changes' => $diffList,
+            ];
+            continue;
+        }
+
+        $updateQuery = "UPDATE `$tableName` SET " . implode(", ", $updateFields) . " WHERE spacecode = ? LIMIT 1";
+        $updateStmt = $conn->prepare($updateQuery);
+        $updateValues[] = $existingTenant['spacecode'];
+        $updateTypes .= "s";
+        $updateStmt->bind_param($updateTypes, ...$updateValues);
+
+        if ($updateStmt->execute()) {
+            $updated++;
+            if (function_exists('logTenantHistory')) {
+                $newTenantData = $existingTenant;
+                if ($tenantname !== '') $newTenantData['tenantname'] = $tenantname;
+                if ($tenantcode !== '') $newTenantData['tenantcode'] = $tenantcode;
+                if ($daily !== '') $newTenantData['daily'] = $daily;
+                if ($rentbal !== '') $newTenantData['rentbal'] = $rentbal;
+                if ($runningbal !== '') $newTenantData['runningbal'] = $runningbal;
+                logTenantHistory($conn, 'bulk_updated_rent', $newTenantData, $userEmail, $userName, $branch, implode(' | ', $changedSummary));
             }
-            $updateStmt->close();
         } else {
-            // No changes needed
-            error_log("No changes needed for tenant at line $lineNumber - Space code: $spacecode (Daily: '$daily' vs '{$existingTenant['daily']}', Rentbal: '$rentbal' vs '{$existingTenant['rentbal']}', Runningbal: '$runningbal' vs '{$existingTenant['runningbal']}')");
+            $errors[] = "Line $lineNumber: Failed to update tenant - " . $conn->error;
             $skipped++;
         }
+        $updateStmt->close();
     } else {
-        // Tenant doesn't exist - insert new tenant
-        // Space code is required, but tenant name is not required anymore
-        $insertQuery = "INSERT INTO $tableName (tenantname, tenantcode, spacecode, daily, rentbal, runningbal, started_date) VALUES (?, ?, ?, ?, ?, ?, ?)";
-        $insertStmt = $conn->prepare($insertQuery);
-        
-        // Use current date if started_date is not provided
-        if (empty($started_date)) {
-            $started_date = date('Y-m-d');
+        $insStarted = $started_date !== '' ? $started_date : date('Y-m-d');
+        $insDaily = $daily !== '' ? $daily : '0.00';
+        $insRentBal = $rentbal !== '' ? $rentbal : '0.00';
+        $insRunBal = $runningbal !== '' ? $runningbal : '0.00';
+
+        if ($dryRun) {
+            $inserted++;
+            $previewInserts[] = [
+                'spacecode' => $spacecode,
+                'tenantname' => $tenantname,
+                'daily' => $insDaily,
+                'rentbal' => $insRentBal,
+                'runningbal' => $insRunBal,
+            ];
+            continue;
         }
-        
-        $insertStmt->bind_param("sssssss", 
-            $tenantname, 
-            $tenantcode, 
-            $spacecode, 
-            $daily, 
-            $rentbal, 
-            $runningbal, 
-            $started_date
-        );
-        
+
+        if ($idIsAutoIncrement) {
+            $insertQuery = "INSERT INTO `$tableName` (tenantname, tenantcode, spacecode, daily, rentbal, runningbal, started_date) VALUES (?, ?, ?, ?, ?, ?, ?)";
+            $insertStmt = $conn->prepare($insertQuery);
+            $insertStmt->bind_param("sssssss", $tenantname, $tenantcode, $spacecode, $insDaily, $insRentBal, $insRunBal, $insStarted);
+        } else {
+            $assignId = $nextManualId++;
+            $insertQuery = "INSERT INTO `$tableName` (id, tenantname, tenantcode, spacecode, daily, rentbal, runningbal, started_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            $insertStmt = $conn->prepare($insertQuery);
+            $insertStmt->bind_param("isssssss", $assignId, $tenantname, $tenantcode, $spacecode, $insDaily, $insRentBal, $insRunBal, $insStarted);
+        }
+
         if ($insertStmt->execute()) {
             $inserted++;
+            if (function_exists('logTenantHistory')) {
+                $newTenantData = [
+                    'tenantname' => $tenantname,
+                    'tenantcode' => $tenantcode,
+                    'spacecode' => $spacecode,
+                    'daily' => $insDaily,
+                    'rentbal' => $insRentBal,
+                    'runningbal' => $insRunBal,
+                    'started_date' => $insStarted,
+                ];
+                logTenantHistory($conn, 'bulk_inserted_tenant', $newTenantData, $userEmail, $userName, $branch, "Inserted via bulk upload (Space Code: $spacecode)");
+            }
         } else {
             $errors[] = "Line $lineNumber: Failed to insert new tenant - " . $conn->error;
             $skipped++;
@@ -787,28 +785,71 @@ foreach ($fileData as $line) {
     }
 }
 
-// Prepare response
+// Identify existing active DB stalls not present in this upload file (for dry-run visibility & optional archive_missing)
+if ($updateType === 'rent') {
+    $activeWhere = $hasIsActiveCol ? 'WHERE is_active = 1' : '';
+    if ($allDbRes = $conn->query("SELECT spacecode, tenantname, daily, rentbal, runningbal FROM `$tableName` $activeWhere ORDER BY spacecode ASC")) {
+        while ($dbRow = $allDbRes->fetch_assoc()) {
+            $dbSc = (string)($dbRow['spacecode'] ?? '');
+            $dbNorm = strtolower(preg_replace('/\s+/', ' ', trim($dbSc)));
+            if ($dbNorm !== '' && !isset($processedTenants[$dbNorm])) {
+                $previewMissing[] = [
+                    'spacecode' => $dbSc,
+                    'tenantname' => $dbRow['tenantname'] ?? '',
+                    'daily' => $dbRow['daily'] ?? '0',
+                ];
+                if (!$dryRun && $archiveMissing && $hasIsActiveCol) {
+                    $archStmt = $conn->prepare("UPDATE `$tableName` SET is_active = 0 WHERE spacecode = ? LIMIT 1");
+                    if ($archStmt) {
+                        $archStmt->bind_param("s", $dbSc);
+                        if ($archStmt->execute() && $archStmt->affected_rows > 0) {
+                            $archivedCount++;
+                            if (function_exists('logTenantHistory')) {
+                                logTenantHistory($conn, 'archived_missing', $dbRow, $userEmail, $userName, $branch, "Archived during bulk upload (not present in $fileName)");
+                            }
+                        }
+                        $archStmt->close();
+                    }
+                }
+            }
+        }
+        $allDbRes->free();
+    }
+}
+
 $response = [
     'success' => true,
+    'dry_run' => $dryRun,
+    'sheetTitle' => $activeSheetTitle,
+    'updateType' => $updateType,
+    'signMode' => $signMode,
+    'autoDetectedType' => $wasAutoType,
+    'autoDetectedSign' => $wasAutoSign,
     'updated' => $updated,
     'inserted' => $inserted,
     'skipped' => $skipped,
+    'no_change' => $noChangeCount,
+    'archived' => $archivedCount,
+    'category_skipped' => $categorySkippedCount,
     'total_processed' => $lineNumber,
     'errors' => $errors,
+    'previewUpdates' => $previewUpdates,
+    'previewInserts' => $previewInserts,
+    'previewMissing' => $previewMissing,
     'summary' => [
         'total_lines_read' => $lineNumber,
         'successful_updates' => $updated,
         'successful_inserts' => $inserted,
+        'no_change_records' => $noChangeCount,
+        'archived_records' => $archivedCount,
+        'missing_from_file' => count($previewMissing),
         'skipped_records' => $skipped,
-        'error_count' => count($errors)
-    ]
+        'error_count' => count($errors),
+    ],
 ];
 
-// If there were too many errors, mark as failed
-// But be more lenient if most errors are just missing space codes (likely summary rows)
 $criticalErrors = 0;
 $spaceCodeErrors = 0;
-
 foreach ($errors as $error) {
     if (strpos($error, 'Space code is required') !== false) {
         $spaceCodeErrors++;
@@ -816,7 +857,6 @@ foreach ($errors as $error) {
         $criticalErrors++;
     }
 }
-
 if ($criticalErrors > 10 || ($criticalErrors > 5 && $spaceCodeErrors > 20)) {
     $response['success'] = false;
     $response['message'] = 'Too many critical errors occurred during processing. Please check your file format.';
@@ -826,17 +866,4 @@ if ($criticalErrors > 10 || ($criticalErrors > 5 && $spaceCodeErrors > 20)) {
 }
 
 $conn->close();
-
-// Ensure clean output buffer
-if (ob_get_length()) {
-    ob_clean();
-}
-
-// Set proper headers
-header('Content-Type: application/json');
-header('Cache-Control: no-cache, must-revalidate');
-header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
-
-// Return JSON response
-echo json_encode($response);
-exit();
+sendBulkJsonResponse($response);

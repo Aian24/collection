@@ -1,6 +1,7 @@
 <?php
 ob_start(); // Start output buffering
 include '../config.php'; // Assuming config.php is in the parent directory
+require_once 'includes/tenant_helpers.php';
 session_start();
 
 // Check if user is logged in
@@ -299,8 +300,9 @@ if ($branch) {
         
         error_log("Date range: $start_date to $end_date, Days in range: $days_in_range");
         
-        // First get a list of all tenants (or spaces) for this branch
-        $all_tenants_query = "SELECT tenantcode, tenantname, spacecode FROM $tenant_table";
+        // First get a list of all tenants (or spaces) for this branch (active only when is_active column exists)
+        $activeFilter = hasTenantIsActiveColumn($conn, $tenant_table) ? " WHERE is_active = 1" : "";
+        $all_tenants_query = "SELECT tenantcode, tenantname, spacecode FROM $tenant_table" . $activeFilter;
         $all_tenants_result = mysqli_query($conn, $all_tenants_query);
         
         if (!$all_tenants_result) {
@@ -543,10 +545,10 @@ if ($branch) {
     
     error_log("All branches date range: $start_date to $end_date, Days in range: $days_in_range");
     
-    // Get all tenants from all branch tables
-    $all_tenants_sanko_query = "SELECT tenantcode, tenantname, spacecode, 'Sanko Market' as branch FROM sanko";
-    $all_tenants_nova_query = "SELECT tenantcode, tenantname, spacecode, 'Nova Market' as branch FROM nova";
-    $all_tenants_apm_query = "SELECT tenantcode, tenantname, spacecode, 'APM' as branch FROM apm";
+    // Get all tenants from all branch tables (active only when is_active column exists)
+    $all_tenants_sanko_query = "SELECT tenantcode, tenantname, spacecode, 'Sanko Market' as branch FROM sanko" . (hasTenantIsActiveColumn($conn, 'sanko') ? " WHERE is_active = 1" : "");
+    $all_tenants_nova_query = "SELECT tenantcode, tenantname, spacecode, 'Nova Market' as branch FROM nova" . (hasTenantIsActiveColumn($conn, 'nova') ? " WHERE is_active = 1" : "");
+    $all_tenants_apm_query = "SELECT tenantcode, tenantname, spacecode, 'APM' as branch FROM apm" . (hasTenantIsActiveColumn($conn, 'apm') ? " WHERE is_active = 1" : "");
     
     $all_tenants_sanko = mysqli_query($conn, $all_tenants_sanko_query);
     $all_tenants_nova = mysqli_query($conn, $all_tenants_nova_query);

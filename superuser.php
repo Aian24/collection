@@ -1031,18 +1031,18 @@ if (isset($conn) && $conn) {
             var paidWater = parseFloat(document.getElementById("paidwater").value.replace(/,/g, '')) || 0;
             var paidWaterArrear = (document.getElementById("paidwaterarrear") ? parseFloat(document.getElementById("paidwaterarrear").value.replace(/,/g, '')) : 0) || 0;
 
-            // Bypass / Normalization: Treat positive initial balances from database as negative debt
-            var baseRentBal = (rentBalance > 0) ? -rentBalance : rentBalance;
-            var baseRunningBal = (runningBalance > 0) ? -runningBalance : runningBalance;
-            var baseElecArrear = (elecarrear > 0) ? -elecarrear : elecarrear;
-            var baseElecBal = (elecbal > 0) ? -elecbal : elecbal;
-            var baseWaterArrear = (waterarrear > 0) ? -waterarrear : waterarrear;
-            var baseWaterBal = (waterbal > 0) ? -waterbal : waterbal;
+            // Unified Excel convention: positive (+) = owed debt, negative (-) = overpayment/advance, 0 = settled
+            var baseRentBal = rentBalance;
+            var baseRunningBal = runningBalance;
+            var baseElecArrear = elecarrear;
+            var baseElecBal = elecbal;
+            var baseWaterArrear = waterarrear;
+            var baseWaterBal = waterbal;
 
-            var rawElecTotal = (elecarrear < 0 || elecbal < 0) ? (baseElecArrear + baseElecBal) : (elecarrear + elecbal);
+            var rawElecTotal = baseElecArrear + baseElecBal;
             document.getElementById("electotal").value = parseFloat(rawElecTotal.toFixed(2)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-            var rawWaterTotal = (waterarrear < 0 || waterbal < 0) ? (baseWaterArrear + baseWaterBal) : (waterarrear + waterbal);
+            var rawWaterTotal = baseWaterArrear + baseWaterBal;
             document.getElementById("watertotal").value = parseFloat(rawWaterTotal.toFixed(2)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
             // Get charges (Cusa & Aircon)
@@ -1066,20 +1066,20 @@ if (isset($conn) && $conn) {
             // Calculate total amount paid
             var totalAmountPaid = paidRent + paidBalance + paidElec + paidElecArrear + paidWater + paidWaterArrear;
 
-            // Rent balance: Negative = debt, Positive/0 = advance/credit
-            var newRentBalance = baseRentBal + paidRent - dailyRent;
+            // Rent balance: Positive (+) = debt, Negative (-) = overpayment/advance
+            var newRentBalance = baseRentBal - paidRent + dailyRent;
 
             // Running/Arrear balance
-            var newRunningBalance = baseRunningBal + paidBalance;
+            var newRunningBalance = baseRunningBal - paidBalance;
 
-            // Elec balances (Negative = debt, Positive/0 = advance/overpay)
-            var newElecBal = baseElecBal + paidElec;
-            var newElecArrear = baseElecArrear + paidElecArrear;
+            // Elec balances (Positive (+) = debt, Negative (-) = overpayment/advance)
+            var newElecBal = baseElecBal - paidElec;
+            var newElecArrear = baseElecArrear - paidElecArrear;
             var newElecTotal = newElecArrear + newElecBal;
 
-            // Water balances (Negative = debt, Positive/0 = advance/overpay)
-            var newWaterBal = baseWaterBal + paidWater;
-            var newWaterArrear = baseWaterArrear + paidWaterArrear;
+            // Water balances (Positive (+) = debt, Negative (-) = overpayment/advance)
+            var newWaterBal = baseWaterBal - paidWater;
+            var newWaterArrear = baseWaterArrear - paidWaterArrear;
             var newWaterTotal = newWaterArrear + newWaterBal;
 
             // Total

@@ -39,8 +39,15 @@ if ($table === '') {
 
 include 'config.php';
 
+$hasIsActive = false;
+if ($colRes = @$conn->query("SHOW COLUMNS FROM `$table` LIKE 'is_active'")) {
+    $hasIsActive = ($colRes->num_rows > 0);
+    $colRes->free();
+}
+$activeSql = $hasIsActive ? " AND is_active = 1" : "";
+
 $suggestions = [];
-$stmt = $conn->prepare("SELECT spacecode FROM `$table` WHERE spacecode LIKE ? LIMIT 5");
+$stmt = $conn->prepare("SELECT spacecode FROM `$table` WHERE spacecode LIKE ?{$activeSql} LIMIT 5");
 
 if ($stmt) {
     $searchParam = "%" . $search . "%";

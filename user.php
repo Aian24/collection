@@ -2021,6 +2021,15 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
             return parseFloat(String(el.value || '').replace(/,/g, '')) || 0;
         }
 
+        function normalizeBranchBalance(val) {
+            // Unified Excel convention across all branches: positive (+) = owed debt, negative (-) = overpayment/advance, 0 = settled.
+            return val;
+        }
+
+        function getBranchDebtAmount(val) {
+            return val > 0 ? val : 0;
+        }
+
         function calculateNewBalance() {
             var dailyRent = parseNum("rent");
             var paidRent = parseNum("paidrent");
@@ -2038,18 +2047,17 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
             var paidWater = parseNum("paidwater");
             var paidWaterArrear = parseNum("paidwaterarrear");
 
-            // Normalization: Positive initial balances from DB represent owed debt (treated negatively)
-            var baseRentBal = (rentBalance > 0) ? -rentBalance : rentBalance;
-            var baseRunningBal = (runningBalance > 0) ? -runningBalance : runningBalance;
-            var baseElecArrear = (elecarrear > 0) ? -elecarrear : elecarrear;
-            var baseElecBal = (elecbal > 0) ? -elecbal : elecbal;
-            var baseWaterArrear = (waterarrear > 0) ? -waterarrear : waterarrear;
-            var baseWaterBal = (waterbal > 0) ? -waterbal : waterbal;
+            var baseRentBal = normalizeBranchBalance(rentBalance);
+            var baseRunningBal = normalizeBranchBalance(runningBalance);
+            var baseElecArrear = normalizeBranchBalance(elecarrear);
+            var baseElecBal = normalizeBranchBalance(elecbal);
+            var baseWaterArrear = normalizeBranchBalance(waterarrear);
+            var baseWaterBal = normalizeBranchBalance(waterbal);
 
-            var rawElecTotal = (elecarrear < 0 || elecbal < 0) ? (baseElecArrear + baseElecBal) : (elecarrear + elecbal);
+            var rawElecTotal = baseElecArrear + baseElecBal;
             document.getElementById("electotal").value = parseFloat(rawElecTotal.toFixed(2)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-            var rawWaterTotal = (waterarrear < 0 || waterbal < 0) ? (baseWaterArrear + baseWaterBal) : (waterarrear + waterbal);
+            var rawWaterTotal = baseWaterArrear + baseWaterBal;
             document.getElementById("watertotal").value = parseFloat(rawWaterTotal.toFixed(2)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
             var chargecusa = parseNum("chargecusa");
@@ -2070,12 +2078,12 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
 
             var totalAmountPaid = paidRent + paidBalance + paidElec + paidElecArrear + paidWater + paidWaterArrear;
 
-            var newRentBalance = baseRentBal + paidRent - dailyRent;
-            var newRunningBalance = baseRunningBal + paidBalance;
-            var newElecBal = baseElecBal + paidElec;
-            var newElecArrear = baseElecArrear + paidElecArrear;
-            var newWaterBal = baseWaterBal + paidWater;
-            var newWaterArrear = baseWaterArrear + paidWaterArrear;
+            var newRentBalance = baseRentBal - paidRent + dailyRent;
+            var newRunningBalance = baseRunningBal - paidBalance;
+            var newElecBal = baseElecBal - paidElec;
+            var newElecArrear = baseElecArrear - paidElecArrear;
+            var newWaterBal = baseWaterBal - paidWater;
+            var newWaterArrear = baseWaterArrear - paidWaterArrear;
             var total = totalAmountPaid + totalCharges;
 
             document.getElementById("newrentbalance").value = parseFloat(newRentBalance.toFixed(2)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -2157,7 +2165,7 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.textContent = formatCurrencyText(val);
-                el.style.color = val < 0 ? '#dc2626' : defaultColor;
+                el.style.color = val > 0 ? '#dc2626' : defaultColor;
             };
             setProj('liveNewRent', calc.newRentBalance, '#059669');
             setProj('liveNewArrear', calc.newRunningBalance, '#6d28d9');
@@ -2202,7 +2210,7 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
             const waterBal = parseNum('waterbal');
             const waterArrear = parseNum('waterarrear');
 
-            const debtVal = (v) => v < 0 ? Math.abs(v) : (v > 0 ? v : 0);
+            const debtVal = getBranchDebtAmount;
 
             const configs = [
                 { btnId: 'qf-paidrent', fieldId: 'paidrent', label: 'Daily', amt: dailyRent > 0 ? dailyRent : 0 },
@@ -2241,10 +2249,7 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
 
         function fillAllPendingDues() {
             const dailyRent = parseNum('rent');
-            const debtVal = (id) => {
-                const v = parseNum(id);
-                return v < 0 ? Math.abs(v) : (v > 0 ? v : 0);
-            };
+            const debtVal = (id) => getBranchDebtAmount(parseNum(id));
             if (dailyRent > 0) document.getElementById('paidrent').value = parseFloat(dailyRent.toFixed(2));
             const rb = debtVal('runningbal'); if (rb > 0) document.getElementById('paidbal').value = parseFloat(rb.toFixed(2));
             const eb = debtVal('elecbal'); if (eb > 0) document.getElementById('paidelec').value = parseFloat(eb.toFixed(2));
@@ -2438,19 +2443,19 @@ $nextReceiptDisplay = $latestTransactionNumber + 1;
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div style="padding:7px 9px;background:#fff;border-radius:9px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;">
                             <span style="color:#64748b;font-weight:600;">Rent:</span>
-                            <span style="font-weight:800;color:${newRentBalance < 0 ? '#dc2626' : '#047857'};">${formatCurrency(newRentBalance)}</span>
+                            <span style="font-weight:800;color:${newRentBalance > 0 ? '#dc2626' : '#047857'};">${formatCurrency(newRentBalance)}</span>
                         </div>
                         <div style="padding:7px 9px;background:#fff;border-radius:9px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;">
                             <span style="color:#64748b;font-weight:600;">Arrear:</span>
-                            <span style="font-weight:800;color:${newArrearBalance < 0 ? '#dc2626' : '#6d28d9'};">${formatCurrency(newArrearBalance)}</span>
+                            <span style="font-weight:800;color:${newArrearBalance > 0 ? '#dc2626' : '#6d28d9'};">${formatCurrency(newArrearBalance)}</span>
                         </div>
                         <div style="padding:7px 9px;background:#fffbeb;border-radius:9px;border:1px solid #fde68a;display:flex;justify-content:space-between;">
                             <span style="color:#92400e;font-weight:600;">Elec:</span>
-                            <span style="font-weight:800;color:${newElecTotal < 0 ? '#dc2626' : '#78350f'};">${formatCurrency(newElecTotal)}</span>
+                            <span style="font-weight:800;color:${newElecTotal > 0 ? '#dc2626' : '#78350f'};">${formatCurrency(newElecTotal)}</span>
                         </div>
                         <div style="padding:7px 9px;background:#f0f9ff;border-radius:9px;border:1px solid #bae6fd;display:flex;justify-content:space-between;">
                             <span style="color:#075985;font-weight:600;">Water:</span>
-                            <span style="font-weight:800;color:${newWaterTotal < 0 ? '#dc2626' : '#0c4a6e'};">${formatCurrency(newWaterTotal)}</span>
+                            <span style="font-weight:800;color:${newWaterTotal > 0 ? '#dc2626' : '#0c4a6e'};">${formatCurrency(newWaterTotal)}</span>
                         </div>
                     </div>
                 </div>
